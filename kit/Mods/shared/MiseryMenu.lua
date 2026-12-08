@@ -4,7 +4,7 @@
 --   in game:   F9 or Esc > "МОДЫ" -> panel on the right 35 %, the world stays visible and live for previewing
 -- It lists every mod folder except the system ones (Scripts/main.lua or an annotated config.ini): on/off switch (mods.txt + enabled.txt, the
 -- same way the launcher does it; applies after a restart), title, "; @desc", "; @version" and all settings. Values go
--- to the same config.ini through ModConfigLib.WriteValue, which bumps MISERY_ConfigWrites, so each mod's Settings:Poll
+-- to the same config.ini through Kit.Config.WriteValue, which bumps MISERY_ConfigWrites, so each mod's Settings:Poll
 -- applies them live. Reset buttons copy values back from config.default.ini.
 -- Safety: no UObject is kept between ticks. Only strings are stored (the root widget's path, button names, row
 -- numbers); widgets are found again from the root each time. Every clickable is a clone of the game's BP_MenuButton, so
@@ -12,10 +12,8 @@
 local Kit = require("MiseryKit")
 local V = Kit.V
 
-local LIBDIR = "ue4ss/Mods/ModdingFramework/lib/"
-if not package.path:find(LIBDIR, 1, true) then package.path = LIBDIR .. "?/?.lua;" .. LIBDIR .. "?.lua;" .. package.path end
-local okLib, Lib = pcall(require, "ModConfigLib")
-if not (okLib and type(Lib) == "table") then Lib = nil end
+-- config.ini reading and writing: the kit's own (MiseryKit 2), so the panel works without ModdingFramework
+local Lib = Kit.Config
 
 local Menu = { Dir = "ue4ss/Mods", Lang = "ru", startOn = {} }
 -- not shown and never switchable: the panel itself and what everything else needs
