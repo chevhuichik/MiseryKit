@@ -1,0 +1,17 @@
+-- per-mod data files
+local Kit = require("MiseryKit")
+local M = Kit.Mod("TestMod", {})
+local d = M:Data("seen")
+d:Set("bunker", true); d:Set("count", 3); d:Set("note", "two\nlines = ok")
+check(d:Save(), "saved")
+local M2 = Kit.Mod("TestMod", {})
+local e = M2:Data("seen")
+check(e:Get("bunker") == true and e:Get("count") == 3 and e:Get("note") == "two\nlines = ok", "round trip")
+check(e:Get("nothing", 7) == 7, "default")
+check(not pcall(e.Set, e, "a=b", 1), "bad key refused")
+check(not pcall(M2.Data, M2, "../x"), "bad name refused")
+-- saved on world change
+e:Set("count", 4)
+OBJECTS.world = obj(); tick(1)
+local M3 = Kit.Mod("TestMod", {})
+check(M3:Data("seen"):Get("count") == 4, "saved on world change")
