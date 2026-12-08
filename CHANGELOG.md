@@ -12,6 +12,11 @@ Added:
 - `Kit.Pawn`, `Kit.HUD`, `Kit.Inventory`, `Kit.InventoryClosed`, `Kit.Camera`, `Kit.NetMode`, `Kit.IsGuest`, `Kit.Clamp`, `Kit.Lerp`, `Kit.Wrap`, `Kit.Dist`, `Kit.Approach`.
 - Texts in several languages: `title`, `description`, `label`, `help` and `category` take `{ ru = ..., en = ... }`. Translations are stored as `; @tr` lines in `config.ini`; older readers ignore them. `Kit.Lang()` and `Kit.Text(t)` for a mod's own texts.
 - The mods menu follows the game's language; `MiseryMenu/lang.txt` overrides it.
+- A tick that raises an error is caught and logged; it no longer leaves the game loop.
+- `Every` and `After` check their arguments at the call; the name may be left out.
+- Hook handlers get at most half of the tick budget, so steps keep running while hooks are busy.
+- A half-written `config.ini` (an editor saving in place) no longer resets the missing keys to defaults.
+- After a crash between the two renames of a save, the `.bak` copy is read.
 - `needs` in `Kit.Mod`: a mod that needs a newer kit stays off with one log line.
 - A warning when the same mod runs from two folders.
 - Tests that run the kit and the examples outside the game (`tests/run.py`).

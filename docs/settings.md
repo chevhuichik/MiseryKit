@@ -1,6 +1,6 @@
 # Settings
 
-A mod declares its settings once, in Lua. From that declaration the kit writes `config.ini`, the mods menu draws switches and sliders, and the launcher shows the same controls outside the game. Whoever changes a value, the mod sees it within a tick.
+A mod declares its settings once, in Lua. From that declaration the kit writes `config.ini`, the mods menu draws switches and sliders, and the launcher shows the same controls outside the game. Whoever changes a value, the mod picks it up: at once from the menu, within 2 seconds from anywhere else.
 
 ## Declaring
 
@@ -20,7 +20,7 @@ local M = Kit.Mod("DeepSnow", {
         { key = "Enabled", type = "bool", label = "Enabled", help = "Turns the whole mod off without uninstalling it." },
         { category = "Look",
             { key = "Depth", type = "number", min = 0, max = 100, step = 5, label = "Depth (cm)" },
-            { key = "ShowIcon", type = "bool", icon = "/Game/UI/T_Snow", label = "Snow icon" },
+            { key = "ShowIcon", type = "bool", icon = "snow.png", label = "Snow icon" },
         },
         { category = "Sound",
             { key = "Volume", type = "number", min = 0, max = 1, step = 0.05, label = "Volume" },
@@ -35,12 +35,12 @@ local M = Kit.Mod("DeepSnow", {
 
 | Field | |
 |---|---|
-| `key` | the key in `config` and in `config.ini` |
+| `key` | the key in `config` and in `config.ini`: Latin letters, digits and `_` only |
 | `type` | `"bool"`, `"number"` or `"string"`; taken from the default value when left out |
 | `label` | text in the menu; a string or `{ ru = ..., en = ... }` ([languages](#languages)) |
 | `help` | longer text the menu shows for the selected setting; a string or a translation table |
 | `min`, `max`, `step` | for numbers: slider range and step. Values outside the range are clamped when read |
-| `icon` | for bools: a texture path; the menu shows it as a picture toggle |
+| `icon` | for bools: a PNG file in the mod's folder; the menu shows it as a picture toggle |
 
 String settings are saved in `config.ini` and can be edited by hand or in the launcher, but the in-game menu does not show them.
 
@@ -104,7 +104,7 @@ Enabled=true
 ; @number 0 100 5 Depth (cm)
 Depth=40
 ; @category 1 Look
-; @icon /Game/UI/T_Snow Snow icon
+; @icon snow.png Snow icon
 ShowIcon=true
 ; @category 2 Sound
 ; @number 0 1 0.05 Volume
@@ -133,11 +133,11 @@ It runs once per changed key, in a guarded step, after `config` already holds th
 
 ## How a change travels
 
-1. The menu or the launcher writes the new value into `config.ini` and increases a shared counter, `MISERY_ConfigWrites`.
+1. The menu writes the new value into `config.ini` and increases a shared counter, `MISERY_ConfigWrites`. The launcher runs outside the game and only writes the file.
 2. Every mod's tick compares the counter with the last one it saw. When it changed, the mod re-reads its file.
 3. Without a counter change, a mod still re-reads its file every 2 seconds, so a hand edit in a text editor is picked up too.
 
-ModdingFramework mods from Nexus watch the same counter, so they also pick up changes made in the mods menu.
+The kit also calls `KismetSystemLibrary:IsUnattended` after each write. ModdingFramework mods from Nexus hook that call to re-read their settings, so they pick up changes made in the mods menu too.
 
 ## Format reference
 
@@ -154,7 +154,7 @@ For tools that read or write these files without the kit.
 | `; @category N name` | the next setting belongs to category `name`; `N` orders categories. Repeat it before each setting of the group |
 | `; @bool label` | the next `key=value` is a switch |
 | `; @number min max step label` | the next `key=value` is a slider |
-| `; @icon texture label` | the next `key=value` is a picture switch |
-| `key=value` | a value; `true`/`false` for switches. A comment after the value (`key=value ; note`) is kept on writes |
+| `; @icon file label` | the next `key=value` is a picture switch; `file` is a PNG in the mod's folder |
+| `key=value` | a value; `true`/`false` for switches. A comment after the value (`key=value ; note`) survives a change from the menu, but the mod rewrites the whole file when it starts, and hand-written comments are lost then |
 
 Any other `;` line is a comment. A file without `@` lines is valid: its keys just do not appear in the menu.

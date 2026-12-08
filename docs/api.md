@@ -45,16 +45,20 @@ Runs `fn(now)` every `seconds`. `now` is `os.clock()`. `seconds = 0` runs it on 
 
 Runs `fn(now)` once, `seconds` from now.
 
-### `M:Run(name, fn, ...) -> ok, err, ms`
+### `M:Run(name, fn, ...) -> ok, err, ms, runaway`
 
-Runs `fn(...)` under the same guard as a step, once, right now. For code outside a step that should still be timed and protected, such as a callback from another library.
+Runs `fn(...)` once, right now, protected: an error comes back as `ok = false`, an endless loop is stopped, and `step.txt` names the run. It logs and counts nothing; that is up to the caller. For code outside a step, such as a callback from another library.
 
-What the guard does with every step, hook and handler:
+What the guard does with steps (`M:Every`, `M:After`):
 
 - an error is logged (the first three times) and counted; at 10 the step is switched off;
 - a run over 40 ms counts as slow; 8 slow runs in a row switch the step off;
-- a run that executes 5 million Lua instructions is stopped as an endless loop and the step is switched off, even if the loop catches errors with `pcall`;
+- a run that executes 5 million Lua instructions is stopped as an endless loop and the step is switched off, even if the loop catches errors with `pcall`. The check covers the step's own Lua thread: a loop inside a coroutine, or code that replaces `debug.sethook`, is not stopped;
 - before the run, the step's name is written to `step.txt`; after it, `idle`.
+
+Hook handlers (`M:OnHook`) are protected the same way and logged on error, but not switched off for being slow. World, player, settings and key handlers are protected and logged, never switched off. If one of them can fail every time, guard it yourself.
+
+Hook handlers get at most half of the tick budget; steps keep the other half, so a busy hook cannot starve them.
 
 The limits are in [`Kit.LIMITS`](#limits).
 
@@ -84,7 +88,7 @@ A path whose Blueprint is not loaded yet (most of the game's are not loaded in t
 
 ### `M:OnHook(path, capture, handler)`
 
-The safe way to do real work in response to an engine call. `capture(ctx, ...)` runs inside the call and returns plain values: numbers, strings, object paths. `handler(...)` gets those values on the next tick, outside the call, under the step guard.
+The safe way to do real work in response to an engine call. `capture(ctx, ...)` runs inside the call and returns plain values: numbers, strings, object paths. `handler(...)` gets those values on the next tick, outside the call, protected by `M:Run`.
 
 ```lua
 M:OnHook(DAMAGE, function(ctx, amount)
@@ -119,11 +123,11 @@ A small key-value file, `Mods/<mod>/data_<name>.txt`, for things a mod remembers
 | | |
 |---|---|
 | `store:Get(key, default)` | the value or `default` |
-| `store:Set(key, value)` | string, number, boolean, or nil to delete; keys cannot contain `=` or line breaks |
+| `store:Set(key, value)` | string, number, boolean, or nil to delete; keys cannot contain `=` or line breaks. Numbers are kept to 4 decimals |
 | `store:Keys()` | sorted list of keys |
 | `store:Save()` | writes the file if anything changed; returns true on success |
 
-The file is replaced in one step (written to a temporary file, then renamed), so a crash during a save leaves the old file. All stores of a mod are also saved on every world change. The whole file is rewritten on each save: keep it to hundreds of keys, not tens of thousands.
+The file is replaced in one step (written to a temporary file, then renamed), so a crash during a save leaves the old file. If the game dies between the two renames, only the `.bak` copy is left, and the kit reads that one. All stores of a mod are also saved on every world change. The whole file is rewritten on each save: keep it to hundreds of keys, not tens of thousands.
 
 ## Settings object
 
@@ -132,8 +136,8 @@ The file is replaced in one step (written to a temporary file, then renamed), so
 | | |
 |---|---|
 | `M.Settings:Get(key)` | same as `config[key]` |
-| `M.Settings:Set(key, value)` | writes to `config.ini`; every mod and the menu see it at once |
-| `M.Settings:Reset(key)` | back to the default; without `key`, all of them. Returns how many changed |
+| `M.Settings:Set(key, value)` | writes to `config.ini`; the mod sees it on the next tick, other readers within 2 s |
+| `M.Settings:Reset(key)` | back to the default; without `key`, every declared setting. Returns how many changed |
 
 ## Languages
 
@@ -197,7 +201,7 @@ All of these look the object up again on every call and return nil when it is no
 
 ## Lens
 
-`Kit.Lens(hud)` and `Kit.LensCanvas(hud)` return a canvas on the HUD whose contents bend with the bodycam lens, so a mod's widgets match the scene. They need the lens material from the BetterSnow pak; without it they return the plain HUD canvas.
+`Kit.Lens(hud)` and `Kit.LensCanvas(hud)` return a canvas on the HUD whose contents bend with the bodycam lens, so a mod's widgets match the scene. They need the lens material from the BetterSnow pak. Without it, `Kit.LensCanvas` returns the plain HUD canvas and `Kit.Lens` returns nil.
 
 ## Limits
 
