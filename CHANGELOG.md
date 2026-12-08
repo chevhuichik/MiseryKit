@@ -10,6 +10,8 @@ Added:
 - Per-tick time budget for steps (`Kit.LIMITS.budgetMs`, 6 ms), with the order rotating so no step waits forever.
 - `M:OnPlayer`, `M:OnKey`, `M:Data`, `M:After`, `M:OnSettings`, `step:Off()` / `step:On()`.
 - `Kit.Pawn`, `Kit.HUD`, `Kit.Inventory`, `Kit.InventoryClosed`, `Kit.Camera`, `Kit.NetMode`, `Kit.IsGuest`, `Kit.Clamp`, `Kit.Lerp`, `Kit.Wrap`, `Kit.Dist`, `Kit.Approach`.
+- Texts in several languages: `title`, `description`, `label`, `help` and `category` take `{ ru = ..., en = ... }`. Translations are stored as `; @tr` lines in `config.ini`; older readers ignore them. `Kit.Lang()` and `Kit.Text(t)` for a mod's own texts.
+- The mods menu follows the game's language; `MiseryMenu/lang.txt` overrides it.
 - `needs` in `Kit.Mod`: a mod that needs a newer kit stays off with one log line.
 - A warning when the same mod runs from two folders.
 - Tests that run the kit and the examples outside the game (`tests/run.py`).

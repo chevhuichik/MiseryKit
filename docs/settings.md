@@ -37,14 +37,38 @@ local M = Kit.Mod("DeepSnow", {
 |---|---|
 | `key` | the key in `config` and in `config.ini` |
 | `type` | `"bool"`, `"number"` or `"string"`; taken from the default value when left out |
-| `label` | text in the menu |
-| `help` | longer text the menu shows for the selected setting |
+| `label` | text in the menu; a string or `{ ru = ..., en = ... }` ([languages](#languages)) |
+| `help` | longer text the menu shows for the selected setting; a string or a translation table |
 | `min`, `max`, `step` | for numbers: slider range and step. Values outside the range are clamped when read |
 | `icon` | for bools: a texture path; the menu shows it as a picture toggle |
 
 String settings are saved in `config.ini` and can be edited by hand or in the launcher, but the in-game menu does not show them.
 
 Keys of `config` that are not in `settings` (like `LogFile` above) are also saved, under a "Not in the menu" line at the end of `config.ini`, so players can still change them by hand.
+
+## Languages
+
+Every text a player reads can be one string or a table with a text per language: `title`, `description`, and a setting's `label`, `help` and `category`.
+
+```lua
+local M = Kit.Mod("DeepSnow", {
+    title = { ru = "Глубокий снег", en = "Deep snow" },
+    description = { ru = "Снег копится там, где ходишь.", en = "Snow that piles up where you walk." },
+    config = C,
+    settings = {
+        { key = "Enabled", type = "bool", label = { ru = "Включён", en = "Enabled" } },
+        { category = { ru = "Вид", en = "Look" },
+            { key = "Depth", type = "number", min = 0, max = 100, step = 5, label = { ru = "Глубина (см)", en = "Depth (cm)" } },
+        },
+    },
+})
+```
+
+The mods menu shows the texts in the game's language: Russian for a Russian game, English for any other. A text without a translation for that language shows as written. Players can pick the language by hand with `ru` or `en` in `ue4ss/Mods/MiseryMenu/lang.txt`.
+
+In `config.ini` the usual lines keep one text (Russian if there is one, otherwise English), so older tools read the file as before. The other languages go to `; @tr` lines at the top, see the [format reference](#format-reference).
+
+For texts your mod shows itself, use [`Kit.Text`](api.md#languages).
 
 ## Groups
 
@@ -126,6 +150,7 @@ For tools that read or write these files without the kit.
 | `; @version text` | version |
 | `; @author text` | author |
 | `; @help Key text` | help for one setting |
+| `; @tr lang what text` | a translation: `what` is `title`, `desc`, `label Key`, `help Key` or `category N`. `lang` is a language code such as `en` |
 | `; @category N name` | the next setting belongs to category `name`; `N` orders categories. Repeat it before each setting of the group |
 | `; @bool label` | the next `key=value` is a switch |
 | `; @number min max step label` | the next `key=value` is a slider |

@@ -2,7 +2,7 @@
 
 `local Kit = require("MiseryKit")` gives you the `Kit` table. Each UE4SS mod has its own Lua state, so each mod gets its own copy of the kit: a value you put on `Kit` is not visible to other mods.
 
-Contents: [The mod](#the-mod) · [Steps](#steps) · [Events](#events) · [Hooks](#hooks) · [Keys](#keys) · [Data files](#data-files) · [Settings object](#settings-object) · [Game](#game) · [Lookups](#lookups) · [Math](#math) · [Co-op](#co-op) · [Lens](#lens) · [Limits](#limits) · [Low level](#low-level)
+Contents: [The mod](#the-mod) · [Steps](#steps) · [Events](#events) · [Hooks](#hooks) · [Keys](#keys) · [Data files](#data-files) · [Settings object](#settings-object) · [Languages](#languages) · [Game](#game) · [Lookups](#lookups) · [Math](#math) · [Co-op](#co-op) · [Lens](#lens) · [Limits](#limits) · [Low level](#low-level)
 
 ## The mod
 
@@ -12,8 +12,8 @@ Creates the mod and starts its tick (every 50 ms). `name` must be the mod's fold
 
 | `opts` field | |
 |---|---|
-| `title` | name in the mods menu and the launcher; defaults to `name` |
-| `description` | one or two sentences; line breaks are joined |
+| `title` | name in the mods menu and the launcher; defaults to `name`. A string or `{ ru = ..., en = ... }` |
+| `description` | one or two sentences; line breaks are joined. A string or a translation table |
 | `version`, `author` | shown under the title |
 | `config` | table of defaults; see [settings.md](settings.md) |
 | `settings` | what the menu shows; see [settings.md](settings.md) |
@@ -134,6 +134,20 @@ The file is replaced in one step (written to a temporary file, then renamed), so
 | `M.Settings:Get(key)` | same as `config[key]` |
 | `M.Settings:Set(key, value)` | writes to `config.ini`; every mod and the menu see it at once |
 | `M.Settings:Reset(key)` | back to the default; without `key`, all of them. Returns how many changed |
+
+## Languages
+
+| | |
+|---|---|
+| `Kit.Lang()` | the player's language code: `"ru"`, `"en"`, `"de"`... The language set in `ue4ss/Mods/MiseryMenu/lang.txt` if there is one, else the game's. Read at most every 5 s |
+| `Kit.Text(t)` | `t` if it is a string; for a table `{ ru = ..., en = ... }`, the text in `Kit.Lang()`, else English, else any |
+
+```lua
+local HELLO = { ru = "Сохранено", en = "Saved" }
+M.Log(Kit.Text(HELLO))
+```
+
+Titles, descriptions and settings take translation tables directly; see [settings.md](settings.md#languages).
 
 ## Game
 

@@ -43,6 +43,7 @@ The full list, with the reason behind each rule, is in [docs/safety.md](docs/saf
 | Scheduler | `M:Every`, `M:After`, `M:OnWorld`, `M:OnPlayer`, with per-step guards and a tick budget |
 | Hooks | `M:Hook`, `M:OnHook`; hooks on Blueprints that load late are retried every 2 s |
 | Settings | declared in Lua, shown in the mods menu and the launcher, applied live, reset to defaults with one button |
+| Languages | titles, descriptions and settings in several languages; the menu follows the game's language |
 | Game helpers | player, pawn, camera, HUD, inventory state, line traces, solo/host/guest |
 | Lookups | guarded `Kit.Find`, `Kit.Asset` through the asset registry, cached engine libraries |
 | Co-op | host-to-guest messages over a game RPC, with no extra mod on either side |

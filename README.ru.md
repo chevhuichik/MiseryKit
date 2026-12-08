@@ -24,6 +24,8 @@ end)
 
 Это уже готовый мод. В меню МОДЫ у него будут переключатель и ползунок, настройки лежат в `config.ini` рядом с ним. Игрок меняет их в игре или в [MISERY Launcher](https://github.com/chevhuichik/MiseryLauncher), и новые значения попадают в `C` без перезапуска.
 
+Название, описание и подписи могут быть на нескольких языках: вместо строки пишется `{ ru = "Включён", en = "Enabled" }`. Меню показывает их на языке игры. Подробнее в [docs/settings.md](docs/settings.md#languages).
+
 ## Зачем
 
 Наши первые моды роняли и вешали игру так, что искать причину приходилось днями. Поиск несуществующего объекта, который перебирал всю память. Объект движка, который держали на кадр дольше, чем можно. Загрузка ассета прямо в хуке урона. Бесконечный цикл. Каждый такой случай теперь правило, которое кит соблюдает сам:
@@ -40,7 +42,7 @@ end)
 
 Игрокам проще всего взять MiseryKit в [Мастерской Steam](https://steamcommunity.com/sharedfiles/filedetails/?id=3852381147) или через [MISERY Launcher](https://github.com/chevhuichik/MiseryLauncher), он же ставит UE4SS.
 
-Руками: скопировать всё из `kit/Mods/` в `MISERY/Binaries/Win64/ue4ss/Mods/` в папке игры. Нужен [RE-UE4SS 4.0.0](https://github.com/UE4SS-RE/RE-UE4SS/releases/tag/v4.0.0), обычная сборка, не zDEV.
+Руками: скопировать всё из `kit/Mods/` в `MISERY/Binaries/Win64/ue4ss/Mods/` в папке игры. Меню берёт язык игры (русский или английский), файл `ue4ss/Mods/MiseryMenu/lang.txt` с `ru` или `en` его перебивает. Нужен [RE-UE4SS 4.0.0](https://github.com/UE4SS-RE/RE-UE4SS/releases/tag/v4.0.0), обычная сборка, не zDEV.
 
 ## Свой мод
 
