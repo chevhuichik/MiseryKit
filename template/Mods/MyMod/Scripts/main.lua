@@ -9,7 +9,7 @@ local C = {
 
 local M = Kit.Mod("MyMod", {
     title = "My mod",
-    description = "One line about what the mod does. Shown in the МОДЫ menu and in the launcher.",
+    description = "One line about what the mod does. Shown in the mods menu and in the launcher.",
     version = "1.0",
     author = "you",
     needs = 200,                                  -- MiseryKit 2.0 or newer

@@ -12,7 +12,7 @@ Creates the mod and starts its tick (every 50 ms). `name` must be the mod's fold
 
 | `opts` field | |
 |---|---|
-| `title` | name in the МОДЫ menu and the launcher; defaults to `name` |
+| `title` | name in the mods menu and the launcher; defaults to `name` |
 | `description` | one or two sentences; line breaks are joined |
 | `version`, `author` | shown under the title |
 | `config` | table of defaults; see [settings.md](settings.md) |

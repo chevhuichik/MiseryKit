@@ -1,6 +1,6 @@
 # Settings
 
-A mod declares its settings once, in Lua. From that declaration the kit writes `config.ini`, the МОДЫ menu draws switches and sliders, and the launcher shows the same controls outside the game. Whoever changes a value, the mod sees it within a tick.
+A mod declares its settings once, in Lua. From that declaration the kit writes `config.ini`, the mods menu draws switches and sliders, and the launcher shows the same controls outside the game. Whoever changes a value, the mod sees it within a tick.
 
 ## Declaring
 
@@ -73,7 +73,7 @@ The menu shows settings without a category first, then each category in the orde
 ; @desc Snow that piles up where you walk.
 ; @version 1.2
 ; @help Enabled Turns the whole mod off without uninstalling it.
-; Settings of Deep snow. Change them in game (МОДЫ menu) or in the launcher.
+; Settings of Deep snow. Change them in game (mods menu, F9) or in the launcher.
 ; @bool Enabled
 Enabled=true
 ; @category 1 Look
@@ -113,7 +113,7 @@ It runs once per changed key, in a guarded step, after `config` already holds th
 2. Every mod's tick compares the counter with the last one it saw. When it changed, the mod re-reads its file.
 3. Without a counter change, a mod still re-reads its file every 2 seconds, so a hand edit in a text editor is picked up too.
 
-ModdingFramework mods from Nexus watch the same counter, so they also pick up changes made in the МОДЫ menu.
+ModdingFramework mods from Nexus watch the same counter, so they also pick up changes made in the mods menu.
 
 ## Format reference
 

@@ -1,6 +1,6 @@
 # Getting started
 
-This walks through a first mod: one that logs the player's position, with a switch and a slider in the МОДЫ menu. It takes about ten minutes, most of it starting the game.
+This walks through a first mod: one that logs the player's position, with a switch and a slider in the mods menu. It takes about ten minutes, most of it starting the game.
 
 ## 1. What you need
 
@@ -9,7 +9,7 @@ This walks through a first mod: one that logs the player's position, with a swit
 - MiseryKit in `ue4ss/Mods/` (see the [README](../README.md#install)).
 - A text editor. Lua 5.4 is what UE4SS runs.
 
-Check the setup first: start the game. A МОДЫ button in the bottom right of the main menu means UE4SS and MiseryKit both loaded.
+Check the setup first: start the game. A MODS button (МОДЫ in Russian) in the bottom right of the main menu means UE4SS and MiseryKit both loaded.
 
 ## 2. Copy the template
 
@@ -74,7 +74,7 @@ end)
 
 ## 4. Run it
 
-Start the game and load a save. Open `ue4ss/UE4SS.log`: a line like `[WhereAmI] player at 51204 -3388 412` appears every two seconds. Press F9 to open the МОДЫ menu, find "Where am I", move the slider, and watch the log speed up or slow down.
+Start the game and load a save. Open `ue4ss/UE4SS.log`: a line like `[WhereAmI] player at 51204 -3388 412` appears every two seconds. Press F9 to open the mods menu, find "Where am I", move the slider, and watch the log speed up or slow down.
 
 Most changes to `main.lua` need a game restart. UE4SS can reload all mods with Ctrl+R (if hot reload is on in `UE4SS-settings.ini`), but a restart is the reliable way.
 

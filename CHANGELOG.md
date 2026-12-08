@@ -5,7 +5,7 @@
 The kit is split into modules (`shared/MiseryKit/*.lua`) and no longer needs ModdingFramework for anything.
 
 Added:
-- Settings are declared in `Kit.Mod(name, { config, settings })`. The kit writes `config.ini` and `config.default.ini`, keeps `config` in step with the file, and calls `M:OnSettings` handlers on changes. The МОДЫ menu reads and writes through the kit instead of ModConfigLib.
+- Settings are declared in `Kit.Mod(name, { config, settings })`. The kit writes `config.ini` and `config.default.ini`, keeps `config` in step with the file, and calls `M:OnSettings` handlers on changes. The mods menu reads and writes through the kit instead of ModConfigLib.
 - `M:OnHook(path, capture, handler)`: read inside the hook, work on the next tick.
 - Per-tick time budget for steps (`Kit.LIMITS.budgetMs`, 6 ms), with the order rotating so no step waits forever.
 - `M:OnPlayer`, `M:OnKey`, `M:Data`, `M:After`, `M:OnSettings`, `step:Off()` / `step:On()`.
@@ -25,4 +25,4 @@ Kept for mods written for 1.x: `Kit.Mod` with `config` and `settings`, `M:Every`
 
 ## 1.0.0
 
-First release, together with the МОДЫ menu.
+First release, together with the mods menu.

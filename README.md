@@ -1,6 +1,6 @@
 # MiseryKit
 
-A small Lua runtime for [MISERY](https://store.steampowered.com/app/2119830/MISERY/) mods on UE4SS 4.0, and the in-game **МОДЫ** menu that every mod built on it gets for free.
+A small Lua runtime for [MISERY](https://store.steampowered.com/app/2119830/MISERY/) mods on UE4SS 4.0, and the in-game **MODS** menu (МОДЫ in the Russian game) that every mod built on it gets for free.
 
 [Русский](README.ru.md) · [Getting started](docs/getting-started.md) · [API](docs/api.md) · [Settings](docs/settings.md) · [Co-op](docs/networking.md) · [Rules for stable mods](docs/safety.md) · [Publishing](docs/publishing.md)
 
@@ -22,7 +22,7 @@ M:Every(0.5, "scan", function()
 end)
 ```
 
-That is a whole mod. It shows up in the МОДЫ menu with a switch and a slider, its settings live in `config.ini` next to it, the player can change them in game or in [MISERY Launcher](https://github.com/chevhuichik/MiseryLauncher), and the new values reach `C` without a restart.
+That is a whole mod. It shows up in the mods menu with a switch and a slider, its settings live in `config.ini` next to it, the player can change them in game or in [MISERY Launcher](https://github.com/chevhuichik/MiseryLauncher), and the new values reach `C` without a restart.
 
 ## Why it exists
 
@@ -42,7 +42,7 @@ The full list, with the reason behind each rule, is in [docs/safety.md](docs/saf
 |---|---|
 | Scheduler | `M:Every`, `M:After`, `M:OnWorld`, `M:OnPlayer`, with per-step guards and a tick budget |
 | Hooks | `M:Hook`, `M:OnHook`; hooks on Blueprints that load late are retried every 2 s |
-| Settings | declared in Lua, shown in the МОДЫ menu and the launcher, applied live, reset to defaults with one button |
+| Settings | declared in Lua, shown in the mods menu and the launcher, applied live, reset to defaults with one button |
 | Game helpers | player, pawn, camera, HUD, inventory state, line traces, solo/host/guest |
 | Lookups | guarded `Kit.Find`, `Kit.Asset` through the asset registry, cached engine libraries |
 | Co-op | host-to-guest messages over a game RPC, with no extra mod on either side |
@@ -53,14 +53,14 @@ The full list, with the reason behind each rule, is in [docs/safety.md](docs/saf
 
 Players get MiseryKit from the [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3852381147) or through [MISERY Launcher](https://github.com/chevhuichik/MiseryLauncher), which also installs UE4SS.
 
-By hand: copy everything in `kit/Mods/` into `MISERY/Binaries/Win64/ue4ss/Mods/` in the game folder. You need [RE-UE4SS 4.0.0](https://github.com/UE4SS-RE/RE-UE4SS/releases/tag/v4.0.0) (the regular build, not zDEV).
+By hand: copy everything in `kit/Mods/` into `MISERY/Binaries/Win64/ue4ss/Mods/` in the game folder. The menu is in Russian by default; for English, put `en` into `ue4ss/Mods/MiseryMenu/lang.txt`. You need [RE-UE4SS 4.0.0](https://github.com/UE4SS-RE/RE-UE4SS/releases/tag/v4.0.0) (the regular build, not zDEV).
 
 ## Repository
 
 ```
 kit/Mods/shared/MiseryKit.lua      entry point: require("MiseryKit")
 kit/Mods/shared/MiseryKit/         core, find, config, game, net, data, input
-kit/Mods/shared/MiseryMenu.lua     the МОДЫ menu
+kit/Mods/shared/MiseryMenu.lua     the mods menu
 kit/Mods/MiseryMenu/               the mod that hosts the menu
 template/Mods/MyMod/               a mod to copy and rename
 examples/                          small working mods

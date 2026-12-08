@@ -61,6 +61,6 @@ Run through the [checklist in safety.md](safety.md#checklist-before-publishing),
 
 - [ ] Start the game with only MiseryKit and your mod enabled; the log has no errors from your mod
 - [ ] Load a save, die, respawn, quit to the main menu, load again
-- [ ] Open the МОДЫ menu: title, description, version and every setting look right
+- [ ] Open the mods menu: title, description, version and every setting look right
 - [ ] Change each setting in the menu and see the mod react without a restart
 - [ ] Press reset and see the defaults come back
