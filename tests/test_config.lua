@@ -77,7 +77,12 @@ check(od.title == "Old" and od.settings[1].value == false and od.settings[2].ico
 check(Kit.Config.WriteValue("ue4ss/Mods/TestMod/old.ini", "Thing", true), "write old file")
 check(readfile("ue4ss/Mods/TestMod/old.ini"):find("Thing=true ; note", 1, true), "inline comment kept")
 
--- MiseryKit 1 entry point still works
-local C3 = { A = 1 }
-local s = require("MiseryCfg")("TestMod", "T", C3, { { key = "A", type = "number", min = 0, max = 9, label = "A" } }, { version = "9" })
-check(s.Poll, "old MiseryCfg returns a settings object")
+-- Cyrillic survives a rewrite in any locale: "Р" is D0 A0 in UTF-8, and A0 is a space in some C locales
+local CR = { On = true }
+Kit.Mod("TestMod", { title = "Р Р", description = "Размер  Р", config = CR,
+    settings = { { key = "On", type = "bool", label = "Рост Р", help = "Режим Р" } } })
+local t = readfile(D .. "/config.ini")
+check(t:find("; @bool Рост Р\n", 1, true) and t:find("; @help On Режим Р\n", 1, true) and t:find("; @desc Размер Р\n", 1, true), "cyrillic kept: " .. t)
+check(not t:find("\r", 1, true), "LF line ends")
+local dd = Kit.Config.Describe(D .. "/config.ini")
+check(dd.settings[1].label == "Рост Р", "label read back")

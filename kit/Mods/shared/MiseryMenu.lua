@@ -24,12 +24,12 @@ local TEXT = {
         hint = "Модов: %d.", foot = "F9 открывает и закрывает это окно. Настройки применяются сразу, включение и выключение модов - после перезапуска игры.", offTag = "выкл", restart = "применится после перезапуска игры",
         resetAll = "СБРОСИТЬ НАСТРОЙКИ ВСЕХ МОДОВ", resetMod = "СБРОСИТЬ НАСТРОЙКИ МОДА", sure = "ТОЧНО СБРОСИТЬ? НАЖМИ ЕЩЁ РАЗ",
         version = "версия %s", folder = "папка %s", enabled = "Мод включён", groupOn = "ВКЛЮЧЕНЫ", groupOff = "ВЫКЛЮЧЕНЫ",
-        noSettings = "У этого мода нет настроек.", search = "Поиск...", nothing = "Ничего не найдено.", noLib = "Нет ModdingFramework: настройки недоступны, только включение модов." },
+        noSettings = "У этого мода нет настроек.", search = "Поиск...", nothing = "Ничего не найдено." },
     en = { button = "MODS", title = "MODS", close = "CLOSE", back = "< BACK", on = "ON", off = "OFF",
         hint = "Mods: %d.", foot = "F9 opens and closes this window. Settings apply at once, mod on/off after the game restarts.", offTag = "off", restart = "applies after the game restarts",
         resetAll = "RESET SETTINGS OF ALL MODS", resetMod = "RESET THIS MOD'S SETTINGS", sure = "REALLY RESET? CLICK AGAIN",
         version = "version %s", folder = "folder %s", enabled = "Mod enabled", groupOn = "ENABLED", groupOff = "DISABLED",
-        noSettings = "This mod has no settings.", search = "Find a mod or setting...", nothing = "Nothing found.", noLib = "No ModdingFramework: settings are off, only mod switches work." },
+        noSettings = "This mod has no settings.", search = "Find a mod or setting...", nothing = "Nothing found." },
 }
 local function T(key, ...)
     local s = (TEXT[Menu.Lang] or TEXT.en)[key] or TEXT.en[key] or key
@@ -84,7 +84,7 @@ local function Folders()
 end
 Menu.Folders = Folders
 
-local MODLINE = "^%s*([^;:%s][^:]-)%s*:%s*([01])%s*$"
+local MODLINE = "^[ \t\r\n]*([^;: \t\r\n][^:]-)[ \t\r\n]*:[ \t\r\n]*([01])[ \t\r\n]*$"
 function Menu.ModsTxt()
     local state = {}
     for line in ((ReadFile(Menu.Dir .. "/mods.txt") or "") .. "\n"):gmatch("(.-)\n") do
@@ -102,7 +102,7 @@ function Menu.SetEnabled(name, on)
     local lines, done = {}, false
     for line in ((ReadFile(path) or "") .. "\n"):gmatch("(.-)\n") do
         if line:match(MODLINE) == name then               -- every line of that name, should it be listed twice
-            line = line:gsub("[01](%s*)$", (on and "1" or "0") .. "%1")
+            line = line:gsub("[01]([ \t\r\n]*)$", (on and "1" or "0") .. "%1")
             done = true
         end
         lines[#lines + 1] = line
@@ -120,7 +120,7 @@ end
 -- a folder name as a title: "GraphicsMax" -> "Graphics Max", "QOLTweaks" -> "QOL Tweaks", "Snow_Tracks" -> "Snow Tracks"
 function Menu.Pretty(name)
     local s = name:gsub("[_%-]+", " "):gsub("([a-z])([A-Z])", "%1 %2"):gsub("([A-Z])([A-Z][a-z])", "%1 %2"):gsub("([A-Za-z])(%d)", "%1 %2")
-    return (s:gsub("^%s+", ""):gsub("%s+$", ""))
+    return (s:gsub("^[ \t\r\n]+", ""):gsub("[ \t\r\n]+$", ""))
 end
 
 function Menu.Discover()
@@ -135,11 +135,11 @@ function Menu.Discover()
             local text = "\n" .. (d and ReadFile(cfg) or "")
             local m = { name = name, dir = dir, path = d and cfg or nil, settings = d and d.settings or {}, script = script,
                 title = d and d.title or Menu.Pretty(name),
-                desc = text:match("\n%s*;%s*@desc%s+([^\n]+)"), version = text:match("\n%s*;%s*@version%s+([^\n]+)") }
+                desc = text:match("\n[ \t\r\n]*;[ \t\r\n]*@desc[ \t\r\n]+([^\n]+)"), version = text:match("\n[ \t\r\n]*;[ \t\r\n]*@version[ \t\r\n]+([^\n]+)") }
             m.on = state[name] == true or Exists(dir .. "/enabled.txt")
             if Menu.startOn[name] == nil then Menu.startOn[name] = m.on end     -- what this game session started with
             m.changed = m.on ~= Menu.startOn[name]
-            for k, h in text:gmatch("\n%s*;%s*@help%s+(%S+)%s+([^\n]+)") do  -- hover text for each setting
+            for k, h in text:gmatch("\n[ \t\r\n]*;[ \t\r\n]*@help[ \t\r\n]+([^ \t\r\n]+)[ \t\r\n]+([^\n]+)") do  -- hover text for each setting
                 for _, s in ipairs(m.settings) do if s.key == k then s.help = h end end
             end
             m.hasDefaults = #m.settings > 0 and Exists(dir .. "/config.default.ini")
@@ -531,7 +531,6 @@ local function FillList(ctx, list)
     S.listRow, S.listSkin = {}, ctx.skin.small and true or false
     list:ClearChildren()
     local Row = Rows(list)
-    if not Lib then Row(Text(ctx, T("noLib"), 15, AMBER, true, ctx.small)) end
     local group, shown = nil, 0
     for _, m in ipairs(S.mods) do
         local found = {}                                                 -- settings that match, shown under the mod
@@ -952,7 +951,7 @@ local function Poll()
     end)
     pcall(function()                                                     -- search: filter as you type
         local q = Low(Root():GetContent():GetChildAt(1):GetChildAt(1):GetContent():GetContent():GetText():ToString())
-        q = q:gsub("^%s+", ""):gsub("%s+$", "")
+        q = q:gsub("^[ \t\r\n]+", ""):gsub("[ \t\r\n]+$", "")
         if q ~= S.query then
             S.query = q
             Refill(true, true, true)
@@ -1111,9 +1110,6 @@ function Menu.Start(mod, opts)
     opts = opts or {}
     Menu.Lang = opts.lang or Menu.Lang
     Menu.Dir = opts.modsDir or Menu.Dir
-    -- WriteValue rings the framework's bell (ModRef) so that framework mods re-read their config at once. ModRef keeps
-    -- quiet for 8 s after it loads, so load it now, not on the first click.
-    pcall(require, "ModRef")
     M:Hook(CLICK, function(ctx)
         local w = ctx:get()
         local name = w:GetFullName()
@@ -1134,7 +1130,7 @@ function Menu.Start(mod, opts)
     pcall(function()
         local fh = io.open("ue4ss/Mods/MiseryMenu/key.txt", "r")
         if fh then
-            local s = (fh:read("*l") or ""):gsub("%s", ""):upper(); fh:close()
+            local s = (fh:read("*l") or ""):gsub("[ \t\r\n]", ""):upper(); fh:close()
             if s ~= "" and Key[s] then keyName = s end
         end
     end)

@@ -118,3 +118,8 @@ local M4 = Kit.Mod("TestMod", {})
 for i = 1, 40 do M4:After(0, "a" .. i, function() end) end
 tick(3)
 check(#M4.steps < 10, "finished After steps pruned: " .. #M4.steps)
+
+-- the stand-in for a mod that needs a newer kit survives the usual calls in main.lua
+local D2 = Kit.Mod("TestMod", { needs = 999 })
+D2:Every(1, "x", function() end):Off()
+check(D2:Data("s"):Get("k", 5) == 5 and D2.Dir == "ue4ss/Mods/TestMod" and D2.Settings:Get("A", 1) == 1, "stand-in")

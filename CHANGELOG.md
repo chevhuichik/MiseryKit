@@ -19,7 +19,9 @@ Changed:
 - A hook whose Blueprint loads later is now tried on the next tick after it is added, then every 2 s.
 - Finished `M:After` steps are removed instead of piling up.
 
-Kept for mods written for 1.x: `require("MiseryCfg")`, `M:Every`, `M:Hook`, `M:OnWorld`, `M:Run`, `Kit.Net`, `Kit.Lens`, `Kit.Trace` and the other 1.x functions work as before.
+Removed: `shared/MiseryCfg.lua`, the 1.x settings helper. The kit reads and writes settings itself.
+
+Kept for mods written for 1.x: `Kit.Mod` with `config` and `settings`, `M:Every`, `M:Hook`, `M:OnWorld`, `M:Run`, `Kit.Net`, `Kit.Lens`, `Kit.Trace` and the other 1.x functions work as before.
 
 ## 1.0.0
 

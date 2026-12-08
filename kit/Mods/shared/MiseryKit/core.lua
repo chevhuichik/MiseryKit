@@ -45,8 +45,16 @@ local Mod = {}
 Mod.__index = Mod
 Kit.ModClass = Mod
 
--- a mod that cannot start (kit too old): every method is a no-op, so its main.lua runs to the end without errors
-local Dummy = setmetatable({}, { __index = function() return function() end end })
+-- a mod that cannot start (kit too old): every method does nothing and returns the stand-in again, so chained calls
+-- (M:Every(...):Off(), M:Data("x"):Get("k", 0)) still work; Get gives back its default
+local function Dummy(name)
+    local d
+    d = setmetatable({ name = name, title = name, Dir = "ue4ss/Mods/" .. name, Log = function() end, Debug = function() end,
+        Get = function(_, _, default) return default end, Keys = function() return {} end },
+        { __index = function() return function() return d end end })
+    d.Settings = d
+    return d
+end
 
 local function Here()
     local src = debug.getinfo(3, "S")
@@ -66,7 +74,7 @@ function Kit.Mod(name, opts)
     if opts.needs and Kit.VERSION < opts.needs then
         Print(string.format("[%s] needs MiseryKit %d.%d or newer, this game has %s. Update MiseryKit; the mod stays off.",
             name, opts.needs // 100, opts.needs % 100 // 10, Kit.VERSION_TEXT))
-        return Dummy
+        return Dummy(name)
     end
     local self = setmetatable({
         name = name, title = opts.title or name, opts = opts,

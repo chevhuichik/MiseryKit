@@ -21,7 +21,7 @@ Creates the mod and starts its tick (every 50 ms). `name` must be the mod's fold
 | `tickMs` | tick interval in milliseconds, default 50 |
 | `debug` | `true` prints `M.Debug` lines |
 
-If the installed kit is older than `needs`, `Kit.Mod` logs one line and returns a stand-in whose methods do nothing, so the rest of `main.lua` runs without errors and the mod stays off.
+If the installed kit is older than `needs`, `Kit.Mod` logs one line and returns a stand-in: its methods do nothing and return the stand-in again, and `Get` returns its default. The usual calls in `main.lua` go through without errors and the mod stays off. MiseryKit 1.x does not know `needs` and ignores it.
 
 If the same mod name is already running from another folder (an old manual copy next to the Workshop one), the log says so.
 

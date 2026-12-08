@@ -79,7 +79,7 @@ python tests/run.py
 
 ## Upgrading from MiseryKit 1
 
-Mods written for version 1 keep working: the API they used is still there, and `require("MiseryCfg")` still returns a settings object. To use the new parts, pass `config` and `settings` to `Kit.Mod` and add `needs = 200`. See [CHANGELOG.md](CHANGELOG.md).
+Mods written for version 1 keep working: `Kit.Mod` with `config` and `settings`, `M:Every`, `M:Hook`, `Kit.Net` and the other 1.x calls are unchanged. The internal `MiseryCfg` module is gone; nothing outside the kit used it. Add `needs = 200` once a mod uses something new. See [CHANGELOG.md](CHANGELOG.md).
 
 ## Credits
 

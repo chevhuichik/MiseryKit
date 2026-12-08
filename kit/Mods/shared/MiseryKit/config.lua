@@ -20,7 +20,9 @@ return function(Kit)
     Kit.Config = C
     C.POLL_SECONDS = 2
 
-    local function Trim(s) return (s:gsub("^%s+", ""):gsub("%s+$", "")) end
+    -- patterns spell out the space characters: %s follows the C locale, and in some locales byte 0xA0 (the second
+    -- half of Cyrillic "Р" in UTF-8) counts as a space, which cut Russian labels in half
+    local function Trim(s) return (s:gsub("^[ \t\r\n]+", ""):gsub("[ \t\r\n]+$", "")) end
     local function Lines(text)
         local out = {}
         for line in ((text or ""):gsub("\r", "") .. "\n"):gmatch("(.-)\n") do out[#out + 1] = line end
@@ -64,7 +66,7 @@ return function(Kit)
     -- write through a temp file and a rename, so a crash mid-write never leaves half a config
     function C.WriteText(path, text)
         local tmp = path .. ".tmp"
-        local f = io.open(tmp, "w")
+        local f = io.open(tmp, "wb")                -- binary: LF stays LF on Windows
         if not f then return false end
         f:write(text)
         f:close()
@@ -83,9 +85,9 @@ return function(Kit)
         if not text then return nil end
         local values, order = {}, {}
         for _, line in ipairs(Lines(text)) do
-            local k, v = line:match("^%s*([%w_]+)%s*=%s*(.-)%s*$")
+            local k, v = line:match("^[ \t\r\n]*([%w_]+)[ \t\r\n]*=[ \t\r\n]*(.-)[ \t\r\n]*$")
             if k then
-                v = Trim((v:gsub("%s;.*$", "")))
+                v = Trim((v:gsub("[ \t\r\n];.*$", "")))
                 if values[k] == nil then order[#order + 1] = k; values[k] = v end
             end
         end
@@ -95,6 +97,8 @@ return function(Kit)
     local function Bump()
         local n = Kit.Shared("MISERY_ConfigWrites")
         Kit.SetShared("MISERY_ConfigWrites", (type(n) == "number" and n or 0) + 1)
+        -- ModdingFramework mods (Nexus) re-read at once when this engine function runs: they hook it as a doorbell
+        pcall(function() Kit.KSL():IsUnattended() end)
     end
     C.Bump = Bump
 
@@ -104,9 +108,9 @@ return function(Kit)
         if not text then return false end
         local out, done = {}, false
         for _, line in ipairs(Lines(text)) do
-            local k = line:match("^%s*([%w_]+)%s*=")
+            local k = line:match("^[ \t\r\n]*([%w_]+)[ \t\r\n]*=")
             if k == key and not done then
-                line = key .. "=" .. C.Format(value) .. (line:match("(%s;.*)$") or "")
+                line = key .. "=" .. C.Format(value) .. (line:match("([ \t\r\n];.*)$") or "")
                 done = true
             end
             out[#out + 1] = line
@@ -124,35 +128,35 @@ return function(Kit)
         local out = { settings = {}, help = {} }
         local pending, category
         for _, line in ipairs(Lines(text)) do
-            local tag, rest = line:match("^%s*;%s*@(%w+)%s*(.-)%s*$")
-            local k, v = line:match("^%s*([%w_]+)%s*=%s*(.-)%s*$")
+            local tag, rest = line:match("^[ \t\r\n]*;[ \t\r\n]*@(%w+)[ \t\r\n]*(.-)[ \t\r\n]*$")
+            local k, v = line:match("^[ \t\r\n]*([%w_]+)[ \t\r\n]*=[ \t\r\n]*(.-)[ \t\r\n]*$")
             if tag == "title" then out.title = rest
             elseif tag == "desc" then out.desc = rest
             elseif tag == "version" then out.version = rest
             elseif tag == "author" then out.author = rest
             elseif tag == "help" then
-                local hk, ht = rest:match("^([%w_]+)%s+(.+)$")
+                local hk, ht = rest:match("^([%w_]+)[ \t\r\n]+(.+)$")
                 if hk then out.help[hk] = ht end
             elseif tag == "category" then
-                local n, name = rest:match("^(%d+)%s+(.+)$")
+                local n, name = rest:match("^(%d+)[ \t\r\n]+(.+)$")
                 if n then category = { name = name, order = tonumber(n) } end
             elseif tag == "bool" then pending = { type = "bool", label = rest }
             elseif tag == "icon" then
-                local icon, label = rest:match("^(%S+)%s+(.+)$")
+                local icon, label = rest:match("^([^ \t\r\n]+)[ \t\r\n]+(.+)$")
                 if icon then pending = { type = "bool", icon = icon, label = label } end
             elseif tag == "number" then
-                local mn, mx, st, lb = rest:match("^(%S+)%s+(%S+)%s+(%S+)%s+(.+)$")
+                local mn, mx, st, lb = rest:match("^([^ \t\r\n]+)[ \t\r\n]+([^ \t\r\n]+)[ \t\r\n]+([^ \t\r\n]+)[ \t\r\n]+(.+)$")
                 if mn then pending = { type = "number", min = tonumber(mn), max = tonumber(mx), step = tonumber(st), label = lb } end
             elseif k then
                 if pending then
                     if category then pending.category, pending.categoryOrder = category.name, category.order end
                     pending.key = k
                     pending.help = out.help[k]
-                    pending.value = C.Convert(pending.type, Trim((v:gsub("%s;.*$", ""))), pending.type == "bool" and false or 0)
+                    pending.value = C.Convert(pending.type, Trim((v:gsub("[ \t\r\n];.*$", ""))), pending.type == "bool" and false or 0)
                     out.settings[#out.settings + 1] = pending
                 end
                 pending, category = nil, nil
-            elseif not line:match("^%s*;") then
+            elseif not line:match("^[ \t\r\n]*;") then
                 pending, category = nil, nil
             end
         end
@@ -222,7 +226,7 @@ return function(Kit)
     end
     C.Flatten = Flatten
 
-    local function OneLine(s) return (tostring(s):gsub("[\r\n]+", " "):gsub("%s+", " ")) end
+    local function OneLine(s) return (tostring(s):gsub("[\r\n]+", " "):gsub("[ \t\r\n]+", " ")) end
 
     local Obj = {}
     Obj.__index = Obj

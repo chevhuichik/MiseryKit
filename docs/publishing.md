@@ -16,9 +16,9 @@ content/
   LICENSE.txt
 ```
 
-Do not ship `config.ini`, `config.default.ini`, `step.txt` or `data_*.txt`. The mod writes them on the player's machine. A shipped `config.ini` would overwrite the player's settings on every update.
+Do not ship `config.ini`, `config.default.ini`, `step.txt` or `data_*.txt`. The mod writes them on the player's machine. A shipped `config.ini` overwrites the player's settings whenever someone copies the mod in by hand.
 
-Do not ship MiseryKit inside your item. List [MiseryKit](https://steamcommunity.com/sharedfiles/filedetails/?id=3852381147) as a required item on the Workshop page, so Steam subscribes players to it together with your mod. That way every mod uses the same, latest kit.
+Do not ship MiseryKit inside your item. List [MiseryKit](https://steamcommunity.com/sharedfiles/filedetails/?id=3852381147) as a required item on the Workshop page. Steam then offers it to everyone who subscribes to your mod. That way every mod uses the same, latest kit.
 
 If your mod also has a pak, put it where the game loads paks from (`MISERY/Content/Paks/LogicMods` for Blueprint mods, `MISERY/Content/Paks/~mods` for asset replacements) inside the same `content/MISERY` tree.
 

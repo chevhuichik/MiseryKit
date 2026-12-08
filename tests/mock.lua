@@ -34,6 +34,8 @@ function LoadAsset(p) return OBJECTS[p] end
 function StaticConstructObject() return obj() end
 
 function LoopInGameThreadWithDelay(ms, fn) LOOPS[#LOOPS + 1] = fn end
+function LoopInGameThreadAfterFrames(n, fn) LOOPS[#LOOPS + 1] = fn end
+function ExecuteInGameThread(fn) fn() end
 function RegisterHook(path, pre, post)
     if OBJECTS["nohook:" .. path] then error("no such function") end
     HOOKS[path] = HOOKS[path] or {}

@@ -79,6 +79,7 @@ Enabled=true
 ; @category 1 Look
 ; @number 0 100 5 Depth (cm)
 Depth=40
+; @category 1 Look
 ; @icon /Game/UI/T_Snow Snow icon
 ShowIcon=true
 ; @category 2 Sound
@@ -125,7 +126,7 @@ For tools that read or write these files without the kit.
 | `; @version text` | version |
 | `; @author text` | author |
 | `; @help Key text` | help for one setting |
-| `; @category N name` | the following settings belong to category `name`; `N` orders categories |
+| `; @category N name` | the next setting belongs to category `name`; `N` orders categories. Repeat it before each setting of the group |
 | `; @bool label` | the next `key=value` is a switch |
 | `; @number min max step label` | the next `key=value` is a slider |
 | `; @icon texture label` | the next `key=value` is a picture switch |
