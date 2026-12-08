@@ -53,7 +53,7 @@ The full list, with the reason behind each rule, is in [docs/safety.md](docs/saf
 
 Players get MiseryKit from the [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3852381147) or through [MISERY Launcher](https://github.com/chevhuichik/MiseryLauncher), which also installs UE4SS.
 
-By hand: copy everything in `kit/Mods/` into `MISERY/Binaries/Win64/ue4ss/Mods/` in the game folder. The menu is in Russian by default; for English, put `en` into `ue4ss/Mods/MiseryMenu/lang.txt`. You need [RE-UE4SS 4.0.0](https://github.com/UE4SS-RE/RE-UE4SS/releases/tag/v4.0.0) (the regular build, not zDEV).
+By hand: copy everything in `kit/Mods/` into `MISERY/Binaries/Win64/ue4ss/Mods/` in the game folder. The menu follows the game's language (Russian or English); `ru` or `en` in `ue4ss/Mods/MiseryMenu/lang.txt` overrides it. You need [RE-UE4SS 4.0.0](https://github.com/UE4SS-RE/RE-UE4SS/releases/tag/v4.0.0) (the regular build, not zDEV).
 
 ## Repository
 
