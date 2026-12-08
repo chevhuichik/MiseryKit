@@ -1,0 +1,26 @@
+# Changelog
+
+## 2.0.0
+
+The kit is split into modules (`shared/MiseryKit/*.lua`) and no longer needs ModdingFramework for anything.
+
+Added:
+- Settings are declared in `Kit.Mod(name, { config, settings })`. The kit writes `config.ini` and `config.default.ini`, keeps `config` in step with the file, and calls `M:OnSettings` handlers on changes. The МОДЫ menu reads and writes through the kit instead of ModConfigLib.
+- `M:OnHook(path, capture, handler)`: read inside the hook, work on the next tick.
+- Per-tick time budget for steps (`Kit.LIMITS.budgetMs`, 6 ms), with the order rotating so no step waits forever.
+- `M:OnPlayer`, `M:OnKey`, `M:Data`, `M:After`, `M:OnSettings`, `step:Off()` / `step:On()`.
+- `Kit.Pawn`, `Kit.HUD`, `Kit.Inventory`, `Kit.InventoryClosed`, `Kit.Camera`, `Kit.NetMode`, `Kit.IsGuest`, `Kit.Clamp`, `Kit.Lerp`, `Kit.Wrap`, `Kit.Dist`, `Kit.Approach`.
+- `needs` in `Kit.Mod`: a mod that needs a newer kit stays off with one log line.
+- A warning when the same mod runs from two folders.
+- Tests that run the kit and the examples outside the game (`tests/run.py`).
+
+Changed:
+- `Kit.Find` keeps the global `StaticFindObject` guarded in every mod that loads the kit, logs each missed path once, and flags lookups that were slow even though they succeeded.
+- A hook whose Blueprint loads later is now tried on the next tick after it is added, then every 2 s.
+- Finished `M:After` steps are removed instead of piling up.
+
+Kept for mods written for 1.x: `require("MiseryCfg")`, `M:Every`, `M:Hook`, `M:OnWorld`, `M:Run`, `Kit.Net`, `Kit.Lens`, `Kit.Trace` and the other 1.x functions work as before.
+
+## 1.0.0
+
+First release, together with the МОДЫ menu.

@@ -14,7 +14,8 @@ def run_one(path):
     work = tempfile.mkdtemp(prefix="misery_kit_test_")
     old = os.getcwd()
     try:
-        os.makedirs(os.path.join(work, "ue4ss", "Mods", "TestMod"))
+        for m in ("TestMod", "MyMod", "VisitCounter", "HeadingKey"):
+            os.makedirs(os.path.join(work, "ue4ss", "Mods", m))
         os.chdir(work)
         L = lupa.LuaRuntime(unpack_returned_tuples=True)
         L.execute(open(os.path.join(ROOT, "tests", "mock.lua"), encoding="utf-8").read())

@@ -279,6 +279,11 @@ function Mod:Tick()
     pcall(Watch, self)
     if self.input then pcall(self.input.Poll, self.input) end
     Drain(self, t0)
+    if (self.spent or 0) > 32 then                           -- drop finished M:After steps now and then
+        local keep = {}
+        for _, s in ipairs(self.steps) do if not (s.once and s.at == math.huge) then keep[#keep + 1] = s end end
+        self.steps, self.spent, self.first = keep, 0, 1
+    end
     local n, budget = #self.steps, Kit.LIMITS.budgetMs / 1000
     if n == 0 then return end
     local start = self.first
@@ -289,6 +294,7 @@ function Mod:Tick()
         local now = os.clock()
         if not s.off and not s.paused and now >= s.at + s.every then
             s.at = s.once and math.huge or now
+            if s.once then self.spent = (self.spent or 0) + 1 end
             Judge(self, s, self:Run(s.name, s.fn, now))
         end
     end

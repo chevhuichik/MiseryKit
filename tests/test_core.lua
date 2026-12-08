@@ -112,3 +112,9 @@ press("F7"); press("F7")
 check(pressed == 0, "key runs later")
 tick(1)
 check(pressed == 1, "one run per tick, presses merged: " .. pressed)
+
+-- finished After steps are dropped, so a mod that calls After on every hit does not slow down over time
+local M4 = Kit.Mod("TestMod", {})
+for i = 1, 40 do M4:After(0, "a" .. i, function() end) end
+tick(3)
+check(#M4.steps < 10, "finished After steps pruned: " .. #M4.steps)
