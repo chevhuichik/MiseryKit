@@ -731,19 +731,27 @@ local function Drag()
     local dx, dy = math.max(-1400, math.min(700, p.X - S.grab.X)), math.max(-300, math.min(900, p.Y - S.grab.Y))   -- cannot be lost off screen
     if dx ~= S.dx or dy ~= S.dy then S.dx, S.dy = dx, dy; Layout() end
 end
--- the fold button: the game's arrow (T_Arrow_UI points right), turned down = "unfold", up = "fold"
-local ARROW = "/Game/SurvivalGameKitV2/Textures/UI/T_Arrow_UI.T_Arrow_UI"
-local function ArrowAngle() return S.folded and 90 or -90 end
+-- the fold button: the game's white arrow icon (points up) in the ink colour of the labels; up = "fold", down =
+-- "unfold". T_Arrow_UI is dark grey and a tint only darkens: on the dark button plate it could not be seen.
+-- The plate texture has mip maps: 9-sliced to 40 px its middle (322 texels into 16 px) is drawn from a 2 texel high
+-- mip and shows as two flat stripes between the caps. So this plate has no middle: the slice border is half the
+-- button (20 of 346 px), both halves are drawn 1:1 like the caps of the CLOSE button next to it.
+local FOLD_W, FOLD_SLICE = 40, 20 / 346
+local ARROW = "/Game/Icons/Survival/64x64/T_Arrow_64x64.T_Arrow_64x64"
+local function ArrowAngle() return S.folded and 180 or 0 end
+local function FoldGlyph() return S.folded and "+" or "-" end        -- no texture: the signs of the category rows
 local function FoldButton(ctx)
     local action, tex = { k = "foldall", keep = true }, Kit.Asset(ARROW)
     S.foldText = not tex
-    if not tex then return Btn(ctx, S.folded and "v" or "^", action, { w = 60, h = 28 }) end
+    if not tex then return Btn(ctx, FoldGlyph(), action, { w = FOLD_W, h = 28, size = 16 }) end
     local img, box = New(ctx, "Image"), New(ctx, "SizeBox")
     pcall(function() img:SetBrushFromTexture(tex, false) end)
-    pcall(function() local sz = img.Brush.ImageSize; sz.X, sz.Y = 14, 14 end)
+    pcall(function() local sz = img.Brush.ImageSize; sz.X, sz.Y = 22, 22 end)
+    pcall(function() img:SetColorAndOpacity(WHITE) end)
     pcall(function() img:SetRenderTransformPivot({ X = 0.5, Y = 0.5 }); img:SetRenderTransformAngle(ArrowAngle()) end)
-    box:SetWidthOverride(14); box:SetHeightOverride(14); box:SetContent(img)
-    return Click(ctx, action, box, { w = 60, h = 28, skin = ctx.skin.btn or false })
+    box:SetWidthOverride(22); box:SetHeightOverride(22); box:SetContent(img)
+    local plate = ctx.skin.btn
+    return Click(ctx, action, box, { w = FOLD_W, h = 28, skin = plate and { plate[1], FOLD_SLICE, plate[3] } or false })
 end
 
 local function Open()
@@ -783,15 +791,18 @@ local function Open()
         col:AddChildToVerticalBox(HBox(ctx, handle, FoldButton(ctx), close))
         -- row 1: hint and the search field (Poll reads it: col[1] > hbox[1] > SizeBox > Border > EditableText)
         local search, sbox, splate = New(ctx, "EditableText"), New(ctx, "SizeBox"), New(ctx, "Border")
-        pcall(function() Face(search.WidgetStyle.Font, 14, ctx.body) end)
+        pcall(function() Face(search.WidgetStyle.Font, 13, ctx.body) end)
         pcall(function() Paint(search.WidgetStyle.ColorAndOpacity, WHITE) end)
         pcall(function() search:SetHintText(FText(T("search"))) end)
         search:SetText(FText(S.query))
         if not Skin(splate, ctx.skin.field, 1) then pcall(function() splate:SetBrushColor(BTN_BG) end) end
-        pcall(function() splate:SetPadding({ Left = 8, Top = 3, Right = 8, Bottom = 3 }) end)
+        -- the plate's frame is 7 px at the top and bottom: at 26 px the 16 px capitals sat on its lines
+        pcall(function() splate:SetPadding({ Left = 10, Top = 0, Right = 10, Bottom = 0 }) end)
+        pcall(function() splate:SetVerticalAlignment(CENTER) end)
         splate:SetContent(search)
-        sbox:SetWidthOverride(S.wide and 300 or 220); sbox:SetHeightOverride(CTRL_H); sbox:SetContent(splate)
-        col:AddChildToVerticalBox(HBox(ctx, Text(ctx, T("hint", #S.mods), 14, DIM, true, ctx.small), sbox))
+        sbox:SetWidthOverride(S.wide and 300 or 220); sbox:SetHeightOverride(32); sbox:SetContent(splate)
+        local hrow = col:AddChildToVerticalBox(HBox(ctx, Text(ctx, T("hint", #S.mods), 14, DIM, true, ctx.small), sbox))
+        pcall(function() hrow:SetPadding({ Left = 0, Top = 4, Right = 0, Bottom = 0 }) end)
         local body, lbox, list, det = New(ctx, "HorizontalBox"), New(ctx, "SizeBox"), Scroll(ctx), Scroll(ctx)
         lbox:SetContent(list)
         local ls, ds = body:AddChildToHorizontalBox(lbox), body:AddChildToHorizontalBox(det)
@@ -879,7 +890,7 @@ local function Do(a, now)
         S.folded = not S.folded
         Layout()
         pcall(function() local c = Root():GetContent():GetChildAt(0):GetChildAt(1):GetContent():GetChildAt(2)   -- the button's content: arrow box or text
-            if S.foldText then c:SetText(FText(S.folded and "v" or "^")) else c:GetContent():SetRenderTransformAngle(ArrowAngle()) end end)
+            if S.foldText then c:SetText(FText(FoldGlyph())) else c:GetContent():SetRenderTransformAngle(ArrowAngle()) end end)
     elseif a.k == "view" then
         local old, hadConfirm = S.modName, S.confirm
         S.view, S.modName, S.confirm = "mod", a.mod, nil
@@ -1142,6 +1153,14 @@ function Menu.Start(mod, opts)
     pcall(function() RegisterKeyBind(opts.key or Key[keyName], function() S.toggle = true end) end)
     Flag(false)                                                         -- a flag left by a crash or a reload
     M:Every(0.05, "menu", Step)
+    -- the step above (20 times a second) sees the title being pressed; from then on the panel follows the cursor every
+    -- frame, until Drag sees the release. Not dragging = one flag test per frame.
+    if LoopInGameThreadAfterFrames then
+        LoopInGameThreadAfterFrames(1, function()
+            if S.grab and S.open then pcall(Drag) end
+            return false
+        end)
+    end
     Log("ready: " .. keyName .. ", Esc menu and main menu button \"" .. T("button") .. "\"")
 end
 
