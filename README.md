@@ -30,8 +30,8 @@ Our first MISERY mods crashed and froze the game in ways that took days to trace
 
 - Mod code runs in named steps. A step that errors 10 times, runs slower than 40 ms eight times in a row, or loops forever is switched off and logged. The game and the rest of the mod keep going.
 - `M:OnHook` reads what it needs inside an engine call and does the real work on the next tick, outside it.
-- One tick spends at most 6 ms on a mod's steps. Whatever is left waits for the next tick, in order.
-- `Kit.Find` remembers a miss for 10 seconds, so a missing object costs one engine scan instead of one per frame. It also guards plain `StaticFindObject` calls.
+- All kit mods together spend at most 6 ms of one frame on steps. Whatever is left waits for the next tick, in order.
+- `Kit.Find` remembers a miss for 10 seconds, so a missing object costs one engine scan instead of one per frame. It also guards plain `StaticFindObject` calls. Hooks are registered only when their Blueprint is loaded, for the same reason.
 - Each mod writes the step it is running to `step.txt`. After a freeze, that file names the culprit.
 
 The full list, with the reason behind each rule, is in [docs/safety.md](docs/safety.md).
@@ -41,7 +41,7 @@ The full list, with the reason behind each rule, is in [docs/safety.md](docs/saf
 | | |
 |---|---|
 | Scheduler | `M:Every`, `M:After`, `M:OnWorld`, `M:OnPlayer`, with per-step guards and a tick budget |
-| Hooks | `M:Hook`, `M:OnHook`; hooks on Blueprints that load late are retried every 2 s |
+| Hooks | `M:Hook`, `M:OnHook`; a hook on a Blueprint that loads late goes on when its first object appears |
 | Settings | declared in Lua, shown in the mods menu and the launcher, applied live, reset to defaults with one button |
 | Languages | titles, descriptions and settings in several languages; the menu follows the game's language |
 | Game helpers | player, pawn, camera, HUD, inventory state, line traces, solo/host/guest |

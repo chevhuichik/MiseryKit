@@ -1,18 +1,89 @@
 -- MISERY helpers: the local player, camera, HUD, inventory, traces, host/guest, and small math.
--- Everything is looked up fresh on each call and nothing is kept between ticks: a level change, a respawn or joining
--- a server replaces these objects, and a stale handle is how the old code crashed.
+--
+-- The world and the local player controller are reached by reading properties from the engine object, which lives
+-- as long as the game: Engine.GameViewport.World, then GameplayStatics:GetPlayerController(world, 0). No object
+-- search is involved (UEHelpers.GetWorld / GetPlayerController walk the object list on every call). The controller
+-- is kept for at most a second, and only while it is valid and the world is the same; everything hanging off it
+-- (pawn, HUD, inventory, camera) is read from it on each call, because a respawn or a level change replaces them.
 return function(Kit)
     local V = Kit.V
     local UEHelpers = require("UEHelpers")
     local NO_COLOR = { R = 0, G = 0, B = 0, A = 0 }
 
-    function Kit.World()
-        local ok, w = pcall(UEHelpers.GetWorld)
-        return ok and V(w) and w or nil
+    -- walked = the property route has worked in this game, so "nothing there" is the answer and no search is needed.
+    -- Until then (and in a build where it never works) the old search answers, and the log says so once.
+    local engine, engineAt, walked, searchTold = nil, -math.huge, false, false
+    local function Searched(what, o)
+        if o and not searchTold then
+            searchTold = true
+            Kit.Print("[MiseryKit] " .. what .. " found by object search, not through the engine object (slower): report this line")
+        end
+        return o
     end
+    function Kit.World()
+        if not V(engine) and os.clock() - engineAt >= 1 then
+            engineAt = os.clock()
+            local ok, e = pcall(function() return UEHelpers.GetEngine() end)
+            engine = ok and V(e) and e or nil
+        end
+        if V(engine) then
+            local vp = engine.GameViewport
+            if V(vp) then
+                walked = true
+                local w = vp.World
+                return V(w) and w or nil
+            end
+        end
+        if walked then return nil end
+        local ok, w = pcall(UEHelpers.GetWorld)
+        return Searched("world", ok and V(w) and w or nil)
+    end
+    local mine, mineWorld, mineAt = nil, nil, 0
     function Kit.PC()
-        local ok, pc = pcall(UEHelpers.GetPlayerController)
-        return ok and V(pc) and pc or nil
+        local w = Kit.World()
+        local gs = walked and Kit.GS()
+        if not gs then
+            local ok, c = pcall(UEHelpers.GetPlayerController)
+            return Searched("player controller", ok and V(c) and c or nil)
+        end
+        if not w then
+            mine = nil
+            return nil
+        end
+        local wa, now = w:GetAddress(), os.clock()
+        if mine and mineWorld == wa and now - mineAt < 1 and V(mine) then return mine end
+        mine = nil
+        pcall(function()
+            local c = gs:GetPlayerController(w, 0)
+            if V(c) and c:IsLocalController() == false then       -- not ours: the local one is somewhere behind it
+                for i = 1, 7 do
+                    local o = gs:GetPlayerController(w, i)
+                    if not V(o) then break end
+                    if o:IsLocalController() == true then c = o break end
+                end
+            end
+            if V(c) then mine, mineWorld, mineAt = c, wa, now end
+        end)
+        return mine
+    end
+    -- every player controller this machine has: all players on the host, only the local one on a guest
+    function Kit.Controllers()
+        local out, w = {}, Kit.World()
+        local gs = walked and Kit.GS()
+        if gs then
+            if w then
+                pcall(function()
+                    for i = 0, 31 do
+                        local c = gs:GetPlayerController(w, i)
+                        if not V(c) then break end
+                        out[#out + 1] = c
+                    end
+                end)
+            end
+            return out
+        end
+        for _, c in ipairs(FindAllOf("BP_SGKController_C") or {}) do if V(c) then out[#out + 1] = c end end
+        return out
     end
     function Kit.Pawn()
         local pc = Kit.PC()
@@ -41,22 +112,41 @@ return function(Kit)
         return open ~= true
     end
 
-    -- the player's first-person camera (the pawn also has a third-person one, picked by mistake ~1/3 of spawns once)
+    -- a survival stat of the local player: Kit.Stat("Health") -> current, max, or nothing while there is no player.
+    -- Names: Health, Stamina, Hunger, Thirst, Radiation, Insanity. The stats live on the controller's inventory
+    -- component, not on the pawn. Changing one only works on the host.
+    function Kit.Stat(name)
+        local inv = Kit.Inventory()
+        if not inv then return nil end
+        local ok, cur, max = pcall(function() return inv["Current" .. name], inv["Max" .. name] end)
+        if ok and type(cur) == "number" and type(max) == "number" then return cur, max end
+    end
+
+    -- the player's first-person camera (the pawn also has a third-person one, picked by mistake ~1/3 of spawns once).
+    -- A pawn without a FirstPersonCamera property gets its camera from a search over all cameras; the answer is kept
+    -- for that pawn and a search that found nothing is not repeated for 5 s.
+    local camPawn, camFound, camAt = nil, nil, -math.huge
     function Kit.Camera(pawn)
         pawn = pawn or Kit.Pawn()
         if not pawn then return nil end
         local ok, c = pcall(function() return pawn.FirstPersonCamera end)
         if ok and V(c) then return c end
         local key, any = pawn:GetAddress(), nil
+        if camPawn == key then
+            if V(camFound) then return camFound end
+            if os.clock() - camAt < 5 then return nil end
+        end
+        camPawn, camFound, camAt = key, nil, os.clock()
         for _, cam in ipairs(FindAllOf("CameraComponent") or {}) do
             if V(cam) then
                 local owner = cam:GetOwner()
                 if V(owner) and owner:GetAddress() == key then
-                    if cam:GetFName():ToString():find("FirstPerson", 1, true) then return cam end
+                    if cam:GetFName():ToString():find("FirstPerson", 1, true) then camFound = cam return cam end
                     any = any or cam
                 end
             end
         end
+        camFound = any
         return any
     end
 
@@ -69,15 +159,27 @@ return function(Kit)
         if ok and got then return hit end
     end
 
-    -- network role of this game: "solo" (no server), "host" (listen server) or "guest" (joined someone)
+    -- Kit.Role(): what this machine is in the session: "solo" (no network game), "host" (it is the server, guests
+    -- or not), "guest" (joined someone), or nil while that cannot be told yet (no world or no local controller, as
+    -- in a loading screen). Asked from the engine, nothing is counted.
+    function Kit.Role()
+        local w, ksl = Kit.World(), Kit.KSL()
+        if not (w and ksl and Kit.PC()) then return nil end
+        local ok, server, alone = pcall(function() return ksl:IsServer(w), ksl:IsStandalone(w) end)
+        if not ok then return nil end
+        if server == false then return "guest" end
+        if alone == true then return "solo" end
+        if server == true and alone == false then return "host" end
+    end
+    -- Kit.NetMode(): who else is here right now: "guest" (joined someone), "host" (this machine is the server AND
+    -- another player is connected) or "solo" (nobody else: single player, or a host still waiting for guests; also
+    -- the answer when it cannot be told). For "am I the server at all" use Kit.Role() or Kit.IsHost().
     function Kit.NetMode()
         local w = Kit.World()
         local ok, m = pcall(function() return Kit.KSL():IsServer(w) end)
         if not ok then return "solo" end
         if not m then return "guest" end
-        local players = 0
-        for _, pc in ipairs(FindAllOf("BP_SGKController_C") or {}) do if V(pc) then players = players + 1 end end
-        return players > 1 and "host" or "solo"
+        return #Kit.Controllers() > 1 and "host" or "solo"
     end
     -- true on the host and in single player (this game decides; guests only show)
     function Kit.IsHost()
@@ -87,6 +189,22 @@ return function(Kit)
     end
     function Kit.IsGuest() return Kit.PC() ~= nil and not Kit.IsHost() end
 
+    -- true while the game window is in front, false when the player switched to another program or minimized the
+    -- game, nil when it cannot be told. The engine shows scripts nothing about focus, so focus.dll next to this file
+    -- asks Windows (its source is tools/focus in the kit repository). The library knows nothing about Lua: called
+    -- with one argument it gives that argument back when the game is away and gives nothing back when it is in front.
+    local away, awayTried
+    function Kit.Focused()
+        if not awayTried then
+            awayTried = true
+            local ok, f, why = pcall(function() return package.loadlib(Kit.ModsDir .. "/shared/MiseryKit/focus.dll", "focus") end)
+            if ok and type(f) == "function" then away = f
+            else Kit.Print("[MiseryKit] focus.dll did not load, Kit.Focused() is unknown: " .. tostring(why or f)) end
+        end
+        if not away then return nil end
+        return away(true) ~= true
+    end
+
     -- the player's language: "ru", "en", "de"... from MiseryMenu/lang.txt if the player set one, else the game's own.
     -- Read at most every 5 s. Kit.Text(t) picks from { ru = "...", en = "..." }: this language, else English, else any.
     local langAt, langVal = -math.huge, nil
@@ -95,7 +213,7 @@ return function(Kit)
         if langVal and now - langAt < 5 then return langVal end
         langAt = now
         local l
-        local f = io.open("ue4ss/Mods/MiseryMenu/lang.txt", "r")
+        local f = io.open(Kit.ModsDir .. "/MiseryMenu/lang.txt", "r")
         if f then
             local s = (f:read("*l") or ""):lower():gsub("[^a-z]", "")
             f:close()

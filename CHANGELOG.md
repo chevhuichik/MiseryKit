@@ -1,5 +1,35 @@
 # Changelog
 
+## 2.1.0
+
+A pass over the core against what UE4SS 4.0 and the engine really do (read from the UE4SS source at the installed version and from our crash dumps). Mods written for 2.0 run unchanged.
+
+Fixed:
+- `M:Hook(path, fn, { post = true })` on a Blueprint function never called `fn`: UE4SS ignores the "after" callback for Blueprint functions. A Blueprint hook always runs after the function, with or without `post`; `post` only matters for native (`/Script/`) functions. The docs said hooks run "before" by default, which is true for native functions only.
+- A hook on a Blueprint that was not loaded was registered again every 2 s. Each try is an object lookup that misses inside UE4SS, the kind our crash dumps end in, and it went on for as long as the main menu was open. The kit now waits for the class's first object (`NotifyOnNewObject`, no lookup) and registers once. A class that was loaded before the mod asked is looked up at once in a world, otherwise after 15 s, then at doubling intervals up to 5 minutes. A wrong function name is dropped after 3 tries with a log line instead of being tried forever.
+- The 6 ms step budget was per mod, while all mods' timers run inside the same frame. It is now one budget for all kit mods, kept in two shared numbers (frame, milliseconds used). Each mod still runs one waiting hook handler and one due step in a spent frame.
+- `Kit.World()` and `Kit.PC()` went through `UEHelpers`, which in UE4SS 4.0 searches all objects on every call; every mod did that every tick. They now read `Engine.GameViewport.World` and call `GameplayStatics:GetPlayerController`, with no search. The local controller is kept for up to a second while valid and in the same world. On a host the local controller is taken even when it is not the first one. If the engine route fails the old search is used and the log says so once.
+- `Kit.NetMode()` and `Kit.Net` listed players with `FindAllOf`; they ask the engine for the controllers instead.
+- `Kit.Camera()` repeated its search over all cameras on every call for a pawn without a `FirstPersonCamera`; the answer is kept per pawn.
+- `Kit.V(param)` on a hook parameter that was not unwrapped with `:get()` could raise; it returns false.
+- The tick loop's handle was dropped and nothing could stop a mod. `M:Stop()` cancels it; the kit sets `ModRef.OnUnload` so a restart or hot reload of a mod stops its tick, runs `M:OnUnload` handlers and saves its data.
+- Mod folders were always `ue4ss/Mods/...` relative to the folder the game was started in. When that folder is not there, the kit uses the folder it was loaded from, and a mod folder that cannot be written is reported in the log instead of silently losing `step.txt`.
+- The mods menu built its main-menu button inside the menu's `Construct` hook; it now does so on the next frame.
+
+Added:
+- `Kit.Focused()`: true while the game window is in front, false when the player switched away or minimized it, nil when it cannot be told. The engine shows scripts nothing about focus, so the kit ships a 10 KB helper, `shared/MiseryKit/focus.dll` (source in `tools/focus`, about 30 lines of Rust, imports only two Windows calls). Without the file everything else in the kit works as before.
+- `Kit.Role()`: `"solo"`, `"host"`, `"guest"` or nil, from the engine's `IsServer` / `IsStandalone`. A host with no guests yet is `"host"`. `Kit.NetMode()` keeps its 2.0 answers (that host is `"solo"` there) and its doc now says what it measures.
+- `Kit.Stat(name)`: current and maximum of a survival stat (`Health`, `Stamina`, `Hunger`, `Thirst`, `Radiation`, `Insanity`).
+- `Kit.Controllers()`, `M:OnUnload(fn)`, `M:Stop()`, `Kit.ModsDir`.
+- The first run of a step over 40 ms is logged; a full hook queue is logged once.
+- `Kit.Net` counts what a mod sends and stops at `Kit.LIMITS.netBytes` (16 MB per session) with a log line: every new message text stays in the engine's name table, on the host and on every guest, until the game exits.
+
+Changed:
+- `step.txt`: inside the scheduler `idle` is written once per tick, not after every step; outside it (hooks, `M:Run`) nothing changed. One mark costs about 4 microseconds (measured), so the marker stays on.
+- `docs/safety.md`, `docs/api.md` and the comments in `find.lua` and `game.lua` no longer say that a lookup that finds is always fast and safe (nested paths were slow even when found), that a miss costs tens of milliseconds (about 2.3 ms; the danger is the unlocked walk), or that a stale handle is what crashed the old code (every analysed dump was a lookup miss; `IsValid` is safe on a stale handle).
+
+Status: all of the above passes the tests outside the game (`python tests/run.py`) and has not been run in the game yet.
+
 ## 2.0.0
 
 The kit is split into modules (`shared/MiseryKit/*.lua`) and no longer needs ModdingFramework for anything.

@@ -1,12 +1,20 @@
 -- Finding engine objects without crashing the game.
 --
--- UE4SS StaticFindObject is only safe when it FINDS the object (engine hash tables). On a miss it falls back to a scan
--- of the whole object array, and that scan races the engine's loading and garbage-collection threads. Seven crash
--- dumps all ended there, each with the missing path on the stack (a collected material ~64 s after start, a dead
--- pawn, an overlay material 9 s after start). So:
+-- What is known about UE4SS StaticFindObject in this build:
+--   * a lookup that finds a top-level object (a class, a default object, an asset) answers from the engine's hash
+--     tables in about 0.1 ms
+--   * a lookup that MISSES falls back to a walk over the whole object array (about 2.3 ms) with no lock against the
+--     engine's loading and garbage-collection threads. Seven crash dumps all ended there, each with the missing path
+--     on the stack (a collected material ~64 s after start, a dead pawn, an overlay material 9 s after start). The
+--     danger is that race, not the time.
+--   * a lookup of a nested path ("...:PersistentLevel.Actor_0.Component") can take 2 ms and more even when it finds
+--     the object. Whether that slow road is the same unlocked walk is not known, so it is not called safe here: such
+--     paths are logged once as "slow lookup" and should be replaced by reading the property from the owner.
+-- So:
 --   * Kit.Find  looks a path up, and a path that missed is not looked up again for 10 s; each miss is logged once
 --   * Kit.Asset gets assets through the asset registry first, which never scans
---   * keep paths, not objects: Kit.PathOf(obj) now, Kit.Find(path) on the next tick
+--   * for something that lives in the level, keep the owner and read the property again (pawn.FirstPersonCamera),
+--     or keep the object and check Kit.V before every use; a stored path of a dead actor is a guaranteed miss
 return function(Kit)
     local V = Kit.V
     local UEHelpers = require("UEHelpers")
@@ -28,7 +36,7 @@ return function(Kit)
         local o = rawFind(path)
         if V(o) then
             missed[path] = nil
-            -- found, but as slow as a scan: the hash lookup may not know this spelling of the path. Diagnostic only.
+            -- found, but as slow as a walk over all objects (seen with nested paths). Not proven safe: worth removing.
             if os.clock() - t0 >= 0.002 then Tell("slow lookup (scan?)", path) end
             return o
         end
@@ -72,7 +80,9 @@ return function(Kit)
         return V(o) and o or nil
     end
 
-    -- the path of an object, to find it again later instead of holding it
+    -- the path of an object, for logs and for finding a long-lived object again. For actors and components of the
+    -- level a lookup by path is slow even when it finds them and a miss once they are gone: keep those by reference
+    -- with a Kit.V check, or read them from their owner.
     function Kit.PathOf(o)
         local n = o:GetFullName()
         return n:match("^%S+%s+(.+)$") or n

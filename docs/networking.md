@@ -10,7 +10,7 @@ The host's game is the real one: damage, loot, AI and the world state are decide
 - the host tells the guests what happened;
 - each guest shows it.
 
-`Kit.NetMode()` tells which side you are on: `"solo"`, `"host"` or `"guest"`. `Kit.IsHost()` is true for both solo and host, which is usually what you want: single player is a host with nobody to send to.
+`Kit.IsHost()` is true in single player and on the host, which is usually what you want: single player is a host with nobody to send to. `Kit.Role()` tells the three apart: `"solo"`, `"host"`, `"guest"`, or nil while the game is still loading. `Kit.NetMode()` answers a different question, whether anyone else is connected right now: a host waiting for its first guest is `"solo"` there.
 
 ## Sending and receiving
 
@@ -57,4 +57,6 @@ Other MISERY frameworks use the same RPC with their own prefix, so they do not r
 - No delivery guarantee beyond what the game's reliable RPC gives, and no ordering guarantee between different tags.
 - At most 400 items wait per tag; more are dropped until the next send.
 - Text only. Send positions as rounded numbers, objects as paths or IDs the guest can find on its side.
+- Every message text the engine has not seen before stays in memory on the host and on every guest until the game exits (the carrier is an engine name, and names are never freed). Repeats are free. So send coarse values and nothing that changes each time (counters, timestamps). A mod may send `Kit.LIMITS.netBytes` characters per session (16 million, hours of heavy use); past that its messages are dropped and the log says `net: ... MB of messages sent`.
+- Engine names ignore letter case when compared, so a payload can arrive with the capitals of an earlier text that differed only in case. Do not carry meaning in upper and lower case.
 - Both sides need the mod. A guest without it ignores the messages.

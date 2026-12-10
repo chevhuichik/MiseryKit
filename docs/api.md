@@ -17,7 +17,7 @@ Creates the mod and starts its tick (every 50 ms). `name` must be the mod's fold
 | `version`, `author` | shown under the title |
 | `config` | table of defaults; see [settings.md](settings.md) |
 | `settings` | what the menu shows; see [settings.md](settings.md) |
-| `needs` | lowest kit version the mod works with: `200` is 2.0.0 |
+| `needs` | lowest kit version the mod works with: `200` is 2.0.0, `210` is 2.1.0 |
 | `tickMs` | tick interval in milliseconds, default 50 |
 | `debug` | `true` prints `M.Debug` lines |
 
@@ -28,10 +28,18 @@ If the same mod name is already running from another folder (an old manual copy 
 | Field | |
 |---|---|
 | `M.name`, `M.title` | as given |
-| `M.Dir` | `"ue4ss/Mods/<name>"`, relative to the game's working folder; use it with `io.open` |
+| `M.Dir` | the mod's folder for `io.open`: `"ue4ss/Mods/<name>"` when the game was started from its `Win64` folder (the normal case), else the full path of the folder the kit was loaded from. If neither can be opened the log says `cannot write into ...` |
 | `M.Log(text)` | writes `[name] text` to the UE4SS log |
 | `M.Debug(text)` | same, only when `opts.debug` is true |
 | `M.Settings` | the [settings object](#settings-object) |
+
+### `M:OnUnload(fn)`
+
+`fn()` runs once when the mod is stopped: UE4SS restarting or removing it (hot reload, the Lua debugger's restart), or `M:Stop()`. UE4SS takes the mod's timers, hooks and key binds away by itself; what stays in the game is what the mod put there, such as widgets, spawned actors, a changed console variable. Remove those here. Do not set `ModRef.OnUnload` yourself: the kit uses it for every mod of the Lua state.
+
+### `M:Stop()`
+
+Stops the mod for the rest of the session: the tick loop is cancelled, its hooks are removed, `M:OnUnload` handlers run, data stores are saved, `step.txt` says `stopped`. There is no restart; that is UE4SS's job.
 
 ## Steps
 
@@ -54,11 +62,14 @@ What the guard does with steps (`M:Every`, `M:After`):
 - an error is logged (the first three times) and counted; at 10 the step is switched off;
 - a run over 40 ms counts as slow; 8 slow runs in a row switch the step off;
 - a run that executes 5 million Lua instructions is stopped as an endless loop and the step is switched off, even if the loop catches errors with `pcall`. The check covers the step's own Lua thread: a loop inside a coroutine, or code that replaces `debug.sethook`, is not stopped;
-- before the run, the step's name is written to `step.txt`; after it, `idle`.
+- the first run over 40 ms is logged once (`<step> took N ms`), so a hitch has a name before the step is switched off;
+- before the run, the step's name is written to `step.txt`. `idle` is written when the tick is over, or right after the run for code outside the tick (`M:Run`, hooks). One mark is one small unbuffered write, about 4 microseconds.
 
 Hook handlers (`M:OnHook`) are protected the same way and logged on error, but not switched off for being slow. World, player, settings and key handlers are protected and logged, never switched off. If one of them can fail every time, guard it yourself.
 
-Hook handlers get at most half of the tick budget; steps keep the other half, so a busy hook cannot starve them.
+**One budget for the frame.** UE4SS runs the timers of all mods one after another inside the same frame, so the budget (`Kit.LIMITS.budgetMs`, 6 ms) is shared by all mods that use the kit: each tick first takes off what the kit mods before it used in this frame. A mod that finds the frame spent still runs one waiting hook handler and one due step, so nothing starves; the rest waits for its next tick, and the step that had to wait goes first. Mods that do not use the kit are not counted, and neither is a loop a mod starts on its own.
+
+Hook handlers get at most half of what is left; steps keep the other half, so a busy hook cannot starve them.
 
 The limits are in [`Kit.LIMITS`](#limits).
 
@@ -82,9 +93,24 @@ The limits are in [`Kit.LIMITS`](#limits).
 
 Calls `fn(ctx, ...)` every time the engine runs the function at `path`, for example `"/Game/SurvivalGameKitV2/Blueprints/Characters/BP_SGKMasterCharacter.BP_SGKMasterCharacter_C:SGK Damage"`. Parameters arrive as UE4SS wrappers: call `:get()` on them.
 
-`fn` runs **inside** the engine call. Read what you need and return. `opts.post = true` runs it after the function instead of before.
+`fn` runs **inside** the engine call. Read what you need and return.
 
-A path whose Blueprint is not loaded yet (most of the game's are not loaded in the main menu) is tried again every 2 seconds until it binds.
+When it runs depends on the kind of function, and UE4SS decides that, not the kit:
+
+| Function | `fn` runs | `opts.post = true` |
+|---|---|---|
+| Blueprint (any path that does not start with `/Script/`) | always **after** the function has run | changes nothing: still after |
+| Native (`/Script/...`) | **before** the function; `param:set(v)` changes what it receives | after the function |
+
+So a Blueprint hook cannot stop or change the call it watches. Until 2.1 `opts.post = true` on a Blueprint function registered a handler that UE4SS never called.
+
+**When the hook goes on.** Registering a hook on a function that is not in memory makes UE4SS search every object, and that search can crash the game while it loads. So the kit registers only when the function's class is known to be loaded:
+
+- native functions at once;
+- a Blueprint function at the mod's next tick (within 50 ms) after the first object of its class appears; the kit waits with `NotifyOnNewObject`, which costs no lookup;
+- if the class was loaded before the mod asked, it never announces itself: the kit looks it up at once when the player is in a world, otherwise 15 s later, then at doubling intervals up to 5 minutes. When the class really is not loaded, each of these lookups is itself a miss: a few per session instead of one every 2 s, not zero.
+
+A hook whose class is loaded but whose function name is wrong is tried 3 times, then dropped with the log line `hook not set: <path>`. `M.hooks[i].bound` tells whether a hook is on. Because the hook goes on shortly after the first object appears, it misses calls made in that object's first moments (a widget's `Construct`).
 
 ### `M:OnHook(path, capture, handler)`
 
@@ -98,7 +124,7 @@ end, function(amount)
 end)
 ```
 
-When `capture` returns nothing, the call is dropped. Up to 256 calls wait in the queue; past that the oldest are dropped. See [safety.md](safety.md) for why this split matters.
+When `capture` returns nothing, the call is dropped. Up to 256 calls wait in the queue; past that the oldest are dropped and the log says so once. `handler` always runs after the function, whatever its kind. See [safety.md](safety.md) for why this split matters.
 
 ## Keys
 
@@ -155,22 +181,26 @@ Titles, descriptions and settings take translation tables directly; see [setting
 
 ## Game
 
-All of these look the object up again on every call and return nil when it is not there. None of them is cached across ticks.
+All of these return nil when the object is not there. The world and the controller are read from the engine object (`Engine.GameViewport.World`, then `GameplayStatics:GetPlayerController`), with no object search; the controller is kept for up to a second while it is valid and the world is the same. Pawn, HUD, inventory and camera are read from the controller on every call. If the engine route does not work, the kit falls back to the old search and logs `found by object search` once.
 
 | | |
 |---|---|
 | `Kit.World()` | the current world |
 | `Kit.PC()` | the local player controller |
+| `Kit.Controllers()` | every player controller this machine has: all players on the host, only the local one on a guest |
 | `Kit.Pawn()` | the local player's character; nil in menus, on loading screens and while dead |
 | `Kit.HUD()` | the player's HUD widget (`PlayerHUD` on the controller) |
-| `Kit.Inventory()` | the player's inventory component |
+| `Kit.Inventory()` | the player's inventory component (on the controller, not on the pawn) |
+| `Kit.Stat(name)` | `current, max` of a survival stat of the local player, or nothing without a player. Names: `Health`, `Stamina`, `Hunger`, `Thirst`, `Radiation`, `Insanity` |
 | `Kit.InventoryClosed()` | true when the inventory screen is closed, false when open, nil without a player |
-| `Kit.Camera(pawn)` | the first-person camera component; `pawn` defaults to `Kit.Pawn()` |
+| `Kit.Camera(pawn)` | the first-person camera component; `pawn` defaults to `Kit.Pawn()`. For a pawn without a `FirstPersonCamera` property the camera is searched once and kept |
 | `Kit.Trace(ctx, from, to, ignore, complex)` | line trace on the Visibility channel; the hit result or nil. `ignore` is a list of actors |
-| `Kit.NetMode()` | `"solo"`, `"host"` or `"guest"` |
-| `Kit.IsHost()` | true on the host and in single player |
+| `Kit.Role()` | what this machine is: `"solo"` (no network game), `"host"` (it is the server, with or without guests), `"guest"`, or nil while it cannot be told (loading, no local controller yet). From the engine's `IsServer` / `IsStandalone` |
+| `Kit.NetMode()` | who else is here: `"guest"`, `"host"` (this machine is the server **and** another player is connected) or `"solo"` (nobody else: single player, or a host still alone; also when it cannot be told). Kept as it was in 2.0; for "am I the server" use `Kit.Role()` |
+| `Kit.IsHost()` | true on the host and in single player: this machine decides the game state |
 | `Kit.IsGuest()` | true when joined to someone else's game |
-| `Kit.V(o)` | true when `o` is a live engine object; safe on nil, numbers and booleans |
+| `Kit.Focused()` | true while the game window is in front, false when the player alt-tabbed or minimized it, nil when unknown (`focus.dll` missing). Asks Windows through `shared/MiseryKit/focus.dll`; source in `tools/focus` |
+| `Kit.V(o)` | true when `o` is a live engine object. Never raises: nil, numbers, strings and a hook parameter that was not unwrapped with `:get()` are false. It says the object was not freed; an actor that is being destroyed can still be "valid" for a moment |
 
 ## Lookups
 
@@ -181,9 +211,9 @@ All of these look the object up again on every call and return nil when it is no
 | `Kit.Static(path)` | an object that lives as long as the game (default objects, classes); cached while valid |
 | `Kit.Class(path)` | the same, for classes |
 | `Kit.GS()`, `Kit.KSL()`, `Kit.KML()`, `Kit.KMatL()`, `Kit.WBL()` | GameplayStatics, KismetSystemLibrary, KismetMathLibrary, KismetMaterialLibrary, WidgetBlueprintLibrary |
-| `Kit.PathOf(o)` | the object's path, to find it again later instead of holding it |
+| `Kit.PathOf(o)` | the object's path, for logs and for finding a long-lived object again. Not for actors and components of the level: looking those up by path is slow even when they exist and a miss once they are gone |
 
-**Why the miss memory.** In UE4SS, `StaticFindObject` on a path that does not exist walks every object in memory. Once per frame, that is a freeze; on some objects, a crash. `Kit.Find` remembers a miss for `Kit.MISS_HOLD` seconds (10) and returns the same invalid handle without asking the engine. Each missed path is logged once. Loading the kit also points the global `StaticFindObject` at `Kit.Find` in that mod's Lua state, so older code gets the protection too.
+**Why the miss memory.** In UE4SS, `StaticFindObject` on a path that does not exist walks every object in memory (about 2 ms) without any lock, while the engine's loading and garbage-collection threads may be changing those objects. All seven crash dumps we analysed ended in that walk. `Kit.Find` remembers a miss for `Kit.MISS_HOLD` seconds (10) and returns the same invalid handle without asking the engine. Each missed path is logged once (`lookup miss (object scan)`). A lookup that succeeded but took 2 ms or more is logged as `slow lookup (scan?)`: that happens with nested paths (an actor or component inside a level), and whether it is the same unsafe walk is not known, so treat it as something to remove. Loading the kit also points the global `StaticFindObject` at `Kit.Find` in that mod's Lua state, so older code gets the protection too.
 
 ## Math
 
@@ -205,7 +235,7 @@ All of these look the object up again on every call and return nil when it is no
 
 ## Limits
 
-`Kit.LIMITS` can be changed by a mod for itself (each mod has its own copy):
+`Kit.LIMITS` can be changed by a mod for itself (each mod has its own copy; the frame budget each mod applies is its own number, the time used is shared):
 
 | | default | |
 |---|---|---|
@@ -213,8 +243,11 @@ All of these look the object up again on every call and return nil when it is no
 | `slowMs` | 40 | a run longer than this counts as slow |
 | `slowRuns` | 8 | slow runs in a row before the step is switched off |
 | `instructions` | 5 000 000 | Lua instructions in one run before it counts as an endless loop |
-| `budgetMs` | 6 | step time per tick; later steps wait for the next tick |
+| `budgetMs` | 6 | step time per frame for all kit mods together; later steps wait for the next tick |
 | `queue` | 256 | waiting `OnHook` calls kept per mod |
+| `hookTries` | 3 | failed registrations of a hook whose class is loaded before it is dropped |
+| `hookProbe` | 15 | seconds before a Blueprint class that did not announce itself is looked up; doubles up to 300 |
+| `netBytes` | 16 000 000 | characters of `Kit.Net` messages a mod may send per session |
 
 ## Low level
 
@@ -222,7 +255,9 @@ Used by the menu and the launcher, and by mods that manage another mod's setting
 
 | | |
 |---|---|
-| `Kit.VERSION`, `Kit.VERSION_TEXT` | `200`, `"2.0.0"` |
+| `Kit.VERSION`, `Kit.VERSION_TEXT` | `210`, `"2.1.0"` |
+| `Kit.ModsDir` | the `Mods` folder as `io.open` can reach it: `"ue4ss/Mods"` or a full path |
+| `Kit.Mods` | the mods made in this Lua state |
 | `Kit.Config.Describe(path)` | a `config.ini` as the menu sees it: title, description, version, settings |
 | `Kit.Config.WriteValue(path, key, value)` | changes one value, keeps comments, tells every mod to re-read |
 | `Kit.Config.ReadValues(path)` | all `key=value` pairs |

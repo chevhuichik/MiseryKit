@@ -1079,7 +1079,18 @@ local function Safe(what, fn, ...)
     return ok
 end
 
+-- The title menu's Construct hook only notes the widget: building our button inside the engine's own widget
+-- construction is the kind of work that must not run in a hook. The button is added on the next frame.
+local mainNew
+local function MainLater()
+    local mm = mainNew
+    if mm == nil then return end
+    mainNew = nil
+    if V(mm) then Safe("main menu button", InjectMain, mm) end
+end
+
 local function Step(now)
+    MainLater()                                                          -- where there is no per-frame loop
     if S.toggle then
         S.toggle = false
         if S.open then Safe("close", Close, true) else Safe("open", RequestOpen, now) end
@@ -1134,7 +1145,7 @@ function Menu.Start(mod, opts)
             if ok and Menu.IsOurButton(text) then S.queue[#S.queue + 1] = OPEN end
         end
     end)
-    M:Hook(MAIN_CONSTRUCT, function(ctx) InjectMain(ctx:get()) end)
+    M:Hook(MAIN_CONSTRUCT, function(ctx) mainNew = ctx:get() end)
     S.mainHook = #M.hooks
     M:Hook(TOGGLE_ESC, function() S.pauseTries = 6 end)
     local mainHook = S.mainHook
@@ -1157,8 +1168,8 @@ function Menu.Start(mod, opts)
     -- frame, until Drag sees the release. Not dragging = one flag test per frame.
     if LoopInGameThreadAfterFrames then
         LoopInGameThreadAfterFrames(1, function()
+            MainLater()
             if S.grab and S.open then pcall(Drag) end
-            return false
         end)
     end
     Log("ready: " .. keyName .. ", Esc menu and main menu button \"" .. T("button") .. "\"")

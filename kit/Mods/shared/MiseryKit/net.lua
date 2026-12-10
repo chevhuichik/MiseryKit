@@ -3,18 +3,26 @@
 -- Carrier: the game's client RPC BP_PlayerInventory.ClientStartCraftingListingTimer takes an FName; the host fills it
 -- with "MK|mod|tag|payload" and the guest's hook reads it. The prefix "MK" keeps us apart from other frameworks that
 -- use the same RPC with their own prefix. An FName holds 1023 characters, so payloads are split into items.
+--
+-- What the carrier costs: the engine never forgets a name. Every message with a text it has not seen before stays in
+-- the name table of the host and of every guest until the game exits. Repeated texts cost nothing, so send coarse
+-- values (rounded positions, ids) and do not put counters or timestamps in. Each mod may send Kit.LIMITS.netBytes of
+-- text per session (16 MB); past that its messages are dropped and the log says so. Names also ignore letter case
+-- when compared: a payload can arrive with the capitals of an earlier equal-but-for-case text, so do not carry
+-- meaning in upper/lower case.
 --   local Net = Kit.Net(M)
 --   Net:OnClient("hit", function(payload) ... end)   -- guest side: runs in a guarded step, never inside the RPC
 --   Net:ToClients("hit", "a;b;c")                     -- host side: ";"-separated items, packed to fit
 --   Net:Poll()                                        -- call from one of the mod's steps
--- No engine handle is kept: the guests' controllers are looked up when there is something to send (4 times a second).
+-- No engine handle is kept: the guests' controllers are asked from the engine when there is something to send (at
+-- most 4 times a second).
 return function(Kit)
     local V = Kit.V
     local NET_RPC = "/Game/SurvivalGameKitV2/Components/BP_PlayerInventory.BP_PlayerInventory_C:ClientStartCraftingListingTimer"
     local NET_MAX = 900
     Kit.NET_MAX = NET_MAX
     function Kit.Net(M)
-        local net = { mod = M.name, handlers = {}, inbox = {}, outbox = {}, sendAt = 0 }
+        local net = { mod = M.name, handlers = {}, inbox = {}, outbox = {}, sendAt = 0, sentBytes = 0 }
         local prefix = "MK|" .. M.name .. "|"
         M:Hook(NET_RPC, function(ctx, recipe)
             local text = recipe:get():ToString()
@@ -36,7 +44,7 @@ return function(Kit)
             local box = net.outbox; net.outbox = {}
             if not Kit.IsHost() then return end                    -- a guest has no one to send to
             local targets = {}
-            for _, pc in ipairs(FindAllOf("BP_SGKController_C") or {}) do
+            for _, pc in ipairs(Kit.Controllers()) do
                 pcall(function()
                     if V(pc) and not pc:IsLocalController() and V(pc.BP_PlayerInventory) then targets[#targets + 1] = pc.BP_PlayerInventory end
                 end)
@@ -46,9 +54,18 @@ return function(Kit)
                 local head, chunk = prefix .. tag .. "|", {}
                 local function Flush()
                     if #chunk == 0 then return end
-                    local name = FName(head .. table.concat(chunk, ";"))
-                    for _, inv in ipairs(targets) do pcall(function() inv:ClientStartCraftingListingTimer(name, nil) end) end
+                    local text = head .. table.concat(chunk, ";")
                     chunk = {}
+                    if net.sentBytes + #text > Kit.LIMITS.netBytes then
+                        if not net.full then
+                            net.full = true
+                            M.Log(string.format("net: %.0f MB of messages sent this session, the rest is dropped (send fewer or coarser values)", net.sentBytes / 1e6))
+                        end
+                        return
+                    end
+                    net.sentBytes = net.sentBytes + #text
+                    local name = FName(text)
+                    for _, inv in ipairs(targets) do pcall(function() inv:ClientStartCraftingListingTimer(name, nil) end) end
                 end
                 local size = #head
                 for _, item in ipairs(items) do
