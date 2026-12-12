@@ -196,39 +196,21 @@ function Menu.Clamp(s, v)
 end
 
 -- ---------------------------------------------------------------- UI
-local WP = "/Game/SurvivalGameKitV2/Blueprints/Widgets/"
-local BUTTON = WP .. "BP_MenuButton.BP_MenuButton_C"
-local CLICK = BUTTON .. ":BndEvt__RootButton_K2Node_ComponentBoundEvent_0_OnButtonClickedEvent__DelegateSignature"
-local MAIN_CONSTRUCT = WP .. "BP_MainMenu.BP_MainMenu_C:Construct"
+-- the look (textures, fonts, palette) and the brush helpers are shared with Kit.UI: one place for every mod's windows
+local St = Kit.UI.Style
+local WP, BUTTON, CLICK, MAIN_CONSTRUCT, PLATE = St.WP, St.BUTTON, St.CLICK, St.MAIN_CONSTRUCT, St.PLATE
 local TOGGLE_ESC = "/Game/SurvivalGameKitV2/Blueprints/Characters/BP_SGKController.BP_SGKController_C:ToggleInGameMenu"
-local PLATE = "/Game/Textures/GUI/IngameMenu/T_IngameMenu_4.T_IngameMenu_4"
-local FONTS = "/Game/Blueprints/ThirdPerson/Widgets/Fonts/"
-local TITLE_FONT = FONTS .. "Capture_it_Font.Capture_it_Font"
--- the game's settings screens use it for labels. Capitals only (as Capture_it), so sentences (description, notes) pass
--- face = false and stay in the engine's default font, which has lower case.
-local BODY_FONT = FONTS .. "Oldtimer-GOPpg_Font.Oldtimer-GOPpg_Font"
--- Ithaca reads as a pixel font. Small text uses the launcher face (Oldtimer, capitals) too
-local TEX = "/Game/Textures/GUI/"
+local TITLE_FONT, BODY_FONT = St.TITLE_FONT, St.BODY_FONT
 -- the textures the launcher already matches to the game's look (launcher-rs/web/index.html): button plate, small plate,
 -- group bar, input plate, wire separator, switch on/off. Margins = the 9-slice border as a fraction of the texture.
-local SK = {
-    btn = { TEX .. "IngameMenu/T_IngameMenu_5.T_IngameMenu_5", 0.035, 0.286 },
-    small = { TEX .. "ItemToolTip/T_ItemTooltip_4.T_ItemTooltip_4", 0.051, 0.227 },
-    bar = { TEX .. "IngameMenu/T_IngameMenu_3.T_IngameMenu_3", 0.096, 0 },
-    field = { TEX .. "Control/T_KeybindButton.T_KeybindButton", 0.044, 0.179 },
-    wire = { TEX .. "ItemToolTip/T_ItemTooltip_5.T_ItemTooltip_5" },
-}
-local SW_ON, SW_OFF = TEX .. "GameSettings/T_GameSettings_2.T_GameSettings_2", TEX .. "GameSettings/T_GameSettings_3.T_GameSettings_3"
--- the launcher's lever (sw_on/sw_off = T_GameSettings_2/3, checked pixel for pixel), the round lamps next to it, and the
--- slider's track and handle (slider_track/thumb = T_ControlsSettings_2/3)
-local BAR, THUMB = TEX .. "Control/T_ControlsSettings_2.T_ControlsSettings_2", TEX .. "Control/T_ControlsSettings_3.T_ControlsSettings_3"
--- the launcher's scrollbar: ribbed rebar thumb (T_ItemTooltip_6) on a dark track
-local REBAR = TEX .. "ItemToolTip/T_ItemTooltip_6.T_ItemTooltip_6"
+local TEX = St.TEX
+local SK = St.SK
+local SW_ON, SW_OFF = St.SW_ON, St.SW_OFF
+local BAR, THUMB, REBAR = St.TRACK, St.THUMB, St.REBAR
 local FILL = { SizeRule = 1, Value = 1 }
 -- launcher palette: ink #d8d4cb, dim #8d877c, muted amber, game red
-local WHITE, DIM, AMBER = { R = 0.85, G = 0.83, B = 0.80, A = 1 }, { R = 0.55, G = 0.53, B = 0.49, A = 1 }, { R = 0.79, G = 0.62, B = 0.32, A = 1 }
-local RED = { R = 0.72, G = 0.16, B = 0.11, A = 1 }
-local CLEAR, SELECTED, BTN_BG = { R = 0, G = 0, B = 0, A = 0 }, { R = 0.72, G = 0.16, B = 0.11, A = 0.35 }, { R = 1, G = 1, B = 1, A = 0.07 }
+local WHITE, DIM, AMBER, RED = St.INK, St.DIM, St.AMBER, St.RED
+local CLEAR, SELECTED, BTN_BG = St.CLEAR, St.SEL, St.WASH
 local DOT_OFF = { R = 0.55, G = 0.53, B = 0.49, A = 0.35 }
 local PLATE_TINT = { R = 1, G = 1, B = 1, A = 1 }
 local LIST_ON, LIST_OFF = PLATE_TINT, { R = 0.62, G = 0.62, B = 0.62, A = 1 }     -- list buttons: selected = lighter
@@ -280,51 +262,14 @@ end
 -- Fonts, brushes and styles are only ever changed IN PLACE, one plain field at a time, on a widget that is not in the
 -- tree yet. Never SetFont / SetStyle: FSlateFontInfo and FSlateBrush hold native shared pointers that Lua cannot
 -- fill, and passing one by value through a UFunction crashed the game (10:54 dump: SetFont).
-local function Face(font, size, face)
-    pcall(function() font.Size = size end)
-    if face then pcall(function() font.FontObject = face end) end
-end
-local function Paint(color, c, a)
-    local sc = color.SpecifiedColor
-    sc.R, sc.G, sc.B, sc.A = c.R, c.G, c.B, a or c.A
-    pcall(function() color.ColorUseRule = 0 end)
-end
--- the game button without its own look: nothing at rest, a dim red wash under the cursor. BP_MenuButton's
--- PreConstruct does RootButton:SetStyle(ButtonStyle), so the variable is what has to change; the button's own style
--- too, in case PreConstruct has already run.
-local function Flat(b)
-    for _, style in ipairs({ function() return b.ButtonStyle end, function() return b.RootButton.WidgetStyle end }) do
-        pcall(function()
-            local st = style()
-            Paint(st.Normal.TintColor, RED, 0)
-            Paint(st.Hovered.TintColor, RED, 0.2)
-            Paint(st.Pressed.TintColor, RED, 0.38)
-        end)
-    end
-end
+local Face, Paint, Flat = St.Face, St.Paint, St.Flat
 local function Place(slot, h, v, pad)
     pcall(function() slot:SetHorizontalAlignment(h) end)
     pcall(function() slot:SetVerticalAlignment(v) end)
     if pad then pcall(function() slot:SetPadding({ Left = pad.Left or 0, Top = pad.Top or 0, Right = pad.Right or 0, Bottom = pad.Bottom or 0 }) end) end
 end
 
--- a Border's brush from a game texture, fields written in place (never SetBrush: FSlateBrush has native members).
--- skin = { texture, marginX, marginY }; mode 1 = 9-slice box, 3 = plain image. Returns false if it could not be done.
-local function Skin(border, skin, mode, color)
-    if not skin then return false end
-    local ok = pcall(function()
-        border:SetBrushFromTexture(skin[1])
-        local br = border.Background
-        br.DrawAs = mode or 1
-        if skin[2] then
-            local m = br.Margin
-            m.Left, m.Right, m.Top, m.Bottom = skin[2], skin[2], skin[3], skin[3]
-        end
-    end)
-    if ok then pcall(function() border:SetBrushColor(color or PLATE_TINT) end) end
-    return ok
-end
-
+local Skin = St.Skin
 local function Text(ctx, str, size, color, wrap, face)
     local t = New(ctx, "TextBlock")
     if face == nil then face = ctx.body end
@@ -478,13 +423,7 @@ local function BoolRow(ctx, action, on, label, icon)
 end
 -- a Slider styled with the game's track and handle. Everything is written field by field on the widget that is not in
 -- the tree yet: scalars and the texture pointer only, never a struct (FSliderStyle / FSlateBrush hold native members).
-local function Brush(b, tex, w, h)
-    pcall(function() b.ResourceObject = tex end)
-    pcall(function() b.bHasUObject = true end)
-    pcall(function() b.DrawAs = 3; b.ImageType = 1 end)
-    pcall(function() local sz = b.ImageSize; sz.X, sz.Y = w, h end)
-    pcall(function() Paint(b.TintColor, PLATE_TINT) end)
-end
+local Brush = St.Brush
 local function Slider(ctx, s)
     local sl = New(ctx, "Slider")
     pcall(function() sl.MinValue = s.min; sl.MaxValue = s.max; sl.StepSize = (s.step and s.step > 0) and s.step or 0 end)

@@ -219,12 +219,26 @@ return function(Kit)
             f:close()
             if s ~= "" then l = s end
         end
+        local forced = l
         if not l then
             pcall(function()
                 local v = Kit.Static("/Script/Engine.Default__KismetInternationalizationLibrary"):GetCurrentLanguage()
                 v = type(v) == "string" and v or v:ToString()
                 l = v:lower():match("^%a+")
             end)
+        end
+        -- The engine reports "en" until the game's own settings widget applies the saved culture (InitCulture), which can be never in
+        -- a session: a Russian player then sees English. The ini holds what the player chose, so it settles "en" and "unknown".
+        if not forced and (not l or l == "en") then
+            local la = os.getenv("LOCALAPPDATA")   -- the game saves settings here; the Saved folder next to the game can hold a stale copy
+            local ini = (Kit.GameIni and io.open(Kit.GameIni, "r")) or (la and io.open(la .. "/MISERY/Saved/Config/Windows/GameUserSettings.ini", "r"))
+                or io.open(Kit.ModsDir .. "/../../../../Saved/Config/Windows/GameUserSettings.ini", "r")
+            if ini then
+                local text = ini:read("a") or ""
+                ini:close()
+                local c = text:match("%[Internationalization%][^%[]-Culture%s*=%s*(%a+)")
+                if c then l = c:lower() end
+            end
         end
         langVal = l or langVal or "en"
         return langVal

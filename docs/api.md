@@ -202,6 +202,27 @@ All of these return nil when the object is not there. The world and the controll
 | `Kit.Focused()` | true while the game window is in front, false when the player alt-tabbed or minimized it, nil when unknown (`focus.dll` missing). Asks Windows through `shared/MiseryKit/focus.dll`; source in `tools/focus` |
 | `Kit.V(o)` | true when `o` is a live engine object. Never raises: nil, numbers, strings and a hook parameter that was not unwrapped with `:get()` are false. It says the object was not freed; an actor that is being destroyed can still be "valid" for a moment |
 
+## Items and players
+
+Added in 2.2 for cheat-style mods. None of these raises: an answer that cannot be given is nil, false or 0. Changing inventories, moving, damage and kicking only work on the host.
+
+| | |
+|---|---|
+| `Kit.Fields(struct)` | the real field names of a game struct, `{ Amount = "Amount_5_62DB...", ... }`; use `item[f.Amount]`. `struct` is a name like `"S_InvItem"` from `/Game/SurvivalGameKitV2/Blueprints/Other/Structs/` |
+| `Kit.ItemRow(id)`, `Kit.ItemName(id)` | the item table row of an id (fields through `Kit.Fields("S_ItemDetails")`), the name the game shows |
+| `Kit.NewItem(id, amount)` | an item made by the game's own factory (a gun comes with its magazine and attachment slots); host only. `Kit.Item(id, amount, durability)` is a bare struct for when the factory is missing |
+| `Kit.CarriedInventories(inv)`, `Kit.CountItem(list, id)` | the player's inventory and the ones inside worn bags; how many of an id a list of inventories holds |
+| `Kit.TopUpStacks(inv, want, id)` | keeps at least `want` of one item in an inventory (raises stacks in place, adds new ones); for magazines: the rounds a gun fires are these stacks |
+| `Kit.SetHeldDurability(inv, value)` | durability of the item in the hands; false when nothing is held |
+| `Kit.DropItemAt(inv, item, at)` | the item as a world item on the ground, at `at` when given |
+| `Kit.PawnOf(inv)`, `Kit.Players(out)` | the pawn that owns a player inventory; every player as `{ inv, pawn, name, isLocal }` (the host sees all, a guest only itself) |
+| `Kit.PawnView(pawn)` | eye position and unit view direction |
+| `Kit.LineHit(from, to, ignore, complex)` | where a line first meets something, as plain `{X,Y,Z}` (and the hit struct); nil when free |
+| `Kit.NavPoint(at, reach)` | the nearest navigation mesh point within the `reach` box |
+| `Kit.MovePlayer(pawn, to)`, `Kit.Damage(target, amount, by, causer)`, `Kit.Kick(inv)` | teleport, hurt (returns the damage dealt), kick |
+| `Kit.WeatherManager()` | the weather manager: `["Current Time"]` (hour x 100), `["Actual Season"]`, `["Toggle Change Weather"]`... |
+| `Kit.Notify(inv, text, warning)` | the game's toast for that player (nil = this one) |
+
 ## Lookups
 
 | | |

@@ -10,8 +10,8 @@
 --   * all kit mods together spend at most LIMITS.budgetMs of one frame on steps; the rest wait for the next tick
 --   * a hook is registered only when its function is known to be loaded: asking for a missing one is an unsafe lookup
 local Kit = {
-    VERSION = 210,             -- compare with opts.needs; 210 = 2.1.0
-    VERSION_TEXT = "2.1.0",
+    VERSION = 220,             -- compare with opts.needs; 220 = 2.2.0
+    VERSION_TEXT = "2.2.0",
     LIMITS = {
         errors = 10,           -- errors before a step or hook is switched off
         slowMs = 40,           -- a run longer than this counts as slow

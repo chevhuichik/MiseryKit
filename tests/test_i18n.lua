@@ -35,6 +35,19 @@ check(Kit.Text({ ru = "Привет", en = "Hello" }) == "Hello" and Kit.Text({ 
 lang = "ru"; CLK = CLK + 10
 check(Kit.Text({ ru = "Привет", en = "Hello" }) == "Привет", "russian text")
 
+-- the engine says "en" until the game applies the saved culture: the ini the player's choice settles it
+local INI = "ue4ss/Mods/GameUserSettings.test.ini"
+Kit.GameIni = INI
+writefile(INI, "[Internationalization]\nCulture=ru\n\n[ScalabilityGroups]\nCulture=de\n")
+lang = "en"; CLK = CLK + 10
+check(Kit.Lang() == "ru" and Kit.Text({ ru = "Привет", en = "Hello" }) == "Привет", "engine en + ini ru -> ru")
+lang = "de"; CLK = CLK + 10
+check(Kit.Lang() == "de", "a real engine language is not overridden")
+writefile(INI, "[Internationalization]\nCulture=en\n")
+lang = "en"; CLK = CLK + 10
+check(Kit.Lang() == "en", "ini en -> en")
+os.remove(INI); Kit.GameIni = nil
+
 -- the menu shows the mod in the menu's language
 package.loaded["MiseryMenu"] = nil
 local Menu = require("MiseryMenu")

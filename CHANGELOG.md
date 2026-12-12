@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.2.0 (2026-12-12)
+
+Added:
+- `Kit.UI` (`shared/MiseryKit/ui.lua`): game-style windows and controls for every mod, with the look of the mods menu (the game's plate, button, switch, slider and bar textures) and the mods menu's click mechanism (a transparent game button under each clickable, engine slider) plus a small mouse layer for hover and wheel. Window with title, CLOSE and drag; fold/unfold sections; label, button (with a key hint), toggle, slider, text/search field, scrollable list (wheel, scroll bar, pager), grid of cells with hover and click callbacks and tooltips, segmented bar (StatusBar's texture), icon from a PNG in the mod folder. One input layer: polls the mouse once per frame, hit-tests registered rectangles by z-order and gives hover, press, click, drag, wheel and focus. Windows go on the HUD canvas in game and the main menu's canvas on the title screen; widgets are built a few per tick; everything is removed on unload. Texts are `{ ru, en }`. See `docs/ui.md`.
+- `Kit.UI.Style`: the palette, textures and brush helpers shared with the mods menu (which now uses them). `:Buttons`, `:Show`, section `onToggle`, list `onHover`. Icons ask for full mips and keep their aspect.
+- Items and players (`items.lua`, `actors.lua`): `Kit.Fields`, `Kit.ItemRow`, `Kit.ItemName`, `Kit.NewItem`, `Kit.Item`, `Kit.CarriedInventories`, `Kit.CountItem`, `Kit.TopUpStacks`, `Kit.SetHeldDurability`, `Kit.DropItemAt`, `Kit.PawnOf`, `Kit.Players`, `Kit.PawnView`, `Kit.LineHit`, `Kit.NavPoint`, `Kit.MovePlayer`, `Kit.Damage`, `Kit.Kick`, `Kit.WeatherManager`, `Kit.Notify`: what a cheat-style mod needs, so it no longer depends on another framework. See `docs/api.md`.
+- `Kit.VERSION` 220.
+
+Fixed:
+- `Kit.Lang()` reads the game's language from `%LOCALAPPDATA%\MISERY\Saved\Config\Windows\GameUserSettings.ini` when the engine still says "en" (the game applies the saved language late, and a copy next to the game can be stale).
+- Closing a window while the player is dead leaves input to the death screen, so the respawn key keeps working.
+
+Status: tested in game through the Cheat Menu mod (window, tabs, lists, buttons, sliders, items, ammo). The mods menu looks and works as before; it now takes its colours and textures from `Kit.UI.Style`.
+
 ## 2.1.0
 
 A pass over the core against what UE4SS 4.0 and the engine really do (read from the UE4SS source at the installed version and from our crash dumps). Mods written for 2.0 run unchanged.

@@ -15,7 +15,7 @@
 -- Docs: https://github.com/chevhuichik/MiseryKit
 -- Files: this one loads shared/MiseryKit/*.lua. Each mod has its own Lua state, so each mod gets its own copy.
 local Kit = require("MiseryKit.core")
-for _, part in ipairs({ "find", "config", "game", "net", "data", "input" }) do
+for _, part in ipairs({ "find", "config", "game", "items", "actors", "net", "data", "input", "ui" }) do
     local ok, install = pcall(require, "MiseryKit." .. part)
     if ok and type(install) == "function" then
         install(Kit)
