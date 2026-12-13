@@ -1,6 +1,6 @@
 # MiseryKit
 
-A small Lua runtime for [MISERY](https://store.steampowered.com/app/2119830/MISERY/) mods on UE4SS 4.0, and the in-game **MODS** menu (МОДЫ in the Russian game) that every mod built on it gets for free.
+A small Lua runtime for [MISERY](https://store.steampowered.com/app/2119830/MISERY/) mods on UE4SS 4.0, and the in-game **MODS** menu that every mod built on it gets for free.
 
 [Русский](README.ru.md) · [Getting started](docs/getting-started.md) · [API](docs/api.md) · [Settings](docs/settings.md) · [UI](docs/ui.md) · [Co-op](docs/networking.md) · [Rules for stable mods](docs/safety.md) · [Publishing](docs/publishing.md)
 
